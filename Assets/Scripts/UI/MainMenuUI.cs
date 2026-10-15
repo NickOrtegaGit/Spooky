@@ -8,6 +8,9 @@ using UnityEngine.UI;
 /// Host or Join. Nothing connects here: Host just moves on to the character
 /// screen, and Join checks its code with Relay first so a typo is caught
 /// before you bother picking a name.
+///
+/// Either way out pans the camera down into the dark before the character
+/// screen loads, which then pans down into its own scene.
 /// </summary>
 public class MainMenuUI : MonoBehaviour
 {
@@ -23,6 +26,9 @@ public class MainMenuUI : MonoBehaviour
 
     [Tooltip("Errors and status — a bad code, or why you were sent back here.")]
     [SerializeField] private TMP_Text messageText;
+
+    [Tooltip("Optional. The camera's pan; without one, scenes just cut.")]
+    [SerializeField] private CameraPan cameraPan;
 
     private bool busy;
 
@@ -44,6 +50,7 @@ public class MainMenuUI : MonoBehaviour
     private void Update()
     {
         if (busy || !joinPanel.activeSelf) return;
+        if (cameraPan != null && cameraPan.IsPanning) return;
 
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
@@ -57,7 +64,25 @@ public class MainMenuUI : MonoBehaviour
 
         PlayerProfile.PendingIntent = PlayerProfile.Intent.Host;
         PlayerProfile.PendingJoinCode = string.Empty;
-        SceneManager.LoadScene(SceneNames.Character);
+        GoToCharacter();
+    }
+
+    private void GoToCharacter()
+    {
+        busy = true;
+        RefreshInteractable();
+
+        // Down into the dark here; the character screen continues down.
+        ScreenTransition.Next = ScreenTransition.Entry.FromAbove;
+
+        if (cameraPan != null)
+        {
+            cameraPan.PanOut(CameraPan.Direction.Down, () => SceneManager.LoadScene(SceneNames.Character));
+        }
+        else
+        {
+            SceneManager.LoadScene(SceneNames.Character);
+        }
     }
 
     private void OpenJoinPanel()
@@ -120,7 +145,7 @@ public class MainMenuUI : MonoBehaviour
 
         PlayerProfile.PendingIntent = PlayerProfile.Intent.Join;
         PlayerProfile.PendingJoinCode = code;
-        SceneManager.LoadScene(SceneNames.Character);
+        GoToCharacter();
     }
 
     private void RefreshInteractable()

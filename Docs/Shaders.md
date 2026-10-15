@@ -20,6 +20,11 @@ proximity, plus being caught, plus being in a task panel, eased together.
 Entirely local: each client computes its own dread from the monster's
 replicated position, and nothing crosses the wire.
 
+The controller lives on the persistent NetworkManager object in MainMenu, so
+the effect runs in every scene — just the baseline in the menus and van,
+where there is no player or monster to react to. Keep exactly one; two would
+fight over the same material each frame.
+
 Tunables sit in two places on purpose: the **material** holds the authoring
 knobs (how deep the wobble, how tall the band), and the **controller** holds
 the gameplay response. `VhsController.overrideStrength` pins the effect at a

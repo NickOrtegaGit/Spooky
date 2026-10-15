@@ -160,7 +160,7 @@ Notes:
   `OnEnd()` just has to stop the timer.
 - `PanelMinigame` hides the panel at `shown + (0, -Screen.height)` — pixels,
   while `anchoredPosition` is in Canvas Scaler reference units. Correct at
-  1080p, off elsewhere. Not yet hit in practice.
+  1080p, off elsewhere. **Fixed 2026-10-08.**
 - TextMeshPro ships inside `com.unity.ugui` in Unity 6; no separate package.
 
 ## 2026-09-19 — VHS effect, doors, overhead fade
@@ -337,11 +337,91 @@ lobby; seats are next. See [[Session Flow]].
 - Join panel children all sat at (0, 0), so BACK covered the code box and
   Join button. Last sibling draws on top.
 
+## 2026-09-26 (night) — van seats
+
+**Step 2 of [[Session Flow]].** Everyone in the van sees the same four seats
+with names, and their own marked. Count reads the same on every screen.
+
+- Name and skin ride in `ConnectionData`; the server re-sanitizes them in
+  the approval callback and never trusts the client's copy
+- `SessionRoster` — a replicated `NetworkList<SeatEntry>`, lowest free seat
+  first, so a leaver's seat goes to the next joiner. Spawned when the van
+  loads with `DestroyWithScene` off, so it carries into the house for skins
+- `VanSeatsView` only reads the roster; seats pop in on arrival
+- `VanUI` replaced the placeholder (same meta file, so the scene reference
+  survived the rename)
+
+### Problems hit, and fixes
+
+- **Roster prefab never assigned**, so the count read 0/4 and every seat
+  hid. `SessionManager` logs this — check the Console before the scene.
+- **Seats built against the Canvas.** A Screen Space Overlay canvas draws
+  huge in the Scene view (~1 unit per pixel), so world sprites laid out
+  against it land hundreds of units from the camera. Layer "UI" does not
+  make something UI; a Transform + SpriteRenderer is world, whatever its
+  layer. Double-click the camera to see what it sees.
+- Van seats are **world objects on purpose**, not UI: Aseprite clips animate
+  SpriteRenderers, and the scroll, Mr. Magee and the arrival scene are all
+  world-space. The Canvas holds only screen furniture.
+
+## 2026-10-08 — minigame panel smaller in builds
+
+The dish stack panel looked right in the Editor and shrank in the build.
+**Verified fixed** — same size in both now.
+
+- The panel's Canvas Scaler was **Constant Pixel Size**: a fixed pixel
+  count, which is a big share of the small, zoomed Game view and a small
+  share of a fullscreen Retina display. The world never shrinks because the
+  camera's 20 units are resolution-independent; only the UI did.
+- All panels now use **Scale With Screen Size, 1920x1080, Match 1
+  (height)** — the same reference as the menu scenes. Any new minigame panel
+  or canvas prefab must too.
+- That exposed the slide-offset bug noted on 2026-09-17: `PanelMinigame` hid
+  the panel at `-Screen.height` (pixels) on an `anchoredPosition` (canvas
+  units). It now divides by the canvas scale factor and adds the panel's own
+  height, so it clears the screen at any resolution.
+
+Rule of thumb: **check UI in a build, not the Game view.** The Game view's
+Scale slider zooms, which hides exactly this kind of problem.
+
+## 2026-10-08 — camera pans between scenes, VHS everywhere
+
+**Verified working.** Menu, character screen and van now read as one
+continuous shot, and the VHS look runs in every scene. See [[Session Flow]].
+
+- `CameraPan` on each scene's camera pans into and out of darkness. The cut
+  between scenes happens while the screen is fully black, so it is
+  invisible. `ScreenTransition.Next` is the note the leaving scene passes to
+  the next one about which way to enter.
+- The shot: the menu sinks below the forest, the character screen descends
+  into its spotlight, Continue rises into the dark and up into the van. Esc
+  on the character screen rises back into the menu's sky.
+- **Relay connects during the pan up.** The van loads only once both the
+  pan and the connection finish, so network latency happens off-screen. A
+  failed connection pans back down to the character with the error.
+- Overlay UI does not travel with the camera, so each screen's CanvasGroup
+  fades out as a pan starts and in once it settles. The character preview
+  moved to a world sprite so it scrolls into view with the spotlight.
+- The camera snaps to whole art pixels while moving, so pixel art steps
+  instead of shimmering.
+- `VhsController` moved onto the persistent NetworkManager object. The
+  render feature already ran on every camera; only the strength was
+  missing outside the house. One controller only: two would fight over the
+  same material.
+
+Rules for this to hold:
+
+- Every camera's Background and the art's darkest areas must be the same
+  pure `#000000`, or a seam shows as the camera passes the art's edge.
+- Menu art must cover the full 512x320 screen at camera Size 10, 16 PPU.
+- Backgrounds use Sprite-Unlit-Default so 2D lighting cannot dim them.
+
 ## Next
 
 - [ ] **Noise system** — the monster cannot hear, so tasks are not yet
       dangerous. [[Noise]] has the design; [[Monster AI]] needs an investigate
       state. Probably the highest-value thing left.
+- [ ] **Sink ducky minigame** — designed, art exists ([[Tasks]])
 - [ ] More minigames — lightbulb, fireplace, sweeping ([[Tasks]])
 - [ ] Set **Player Layers** on both door prefabs — it defaults to Everything,
       so the close-push currently sweeps the monster too ([[House Layout]])
@@ -350,7 +430,5 @@ lobby; seats are next. See [[Session Flow]].
 - [ ] Decide the real catch penalty once mechanics are fleshed out
 - [ ] Free a task when its occupant **disconnects** mid-minigame — hook
       `ServerReleaseIfOccupiedBy` to `OnClientDisconnectCallback` ([[Tasks]])
-- [ ] **Van seats** — replicated seat list, name + skin in `ConnectionData`,
-      "x/4 joined" on every screen ([[Session Flow]] step 2)
 - [ ] Van art + animation, character screen polish ([[Session Flow]] step 3)
 - [ ] A way back to the menu from the van/house (host leaving ends it for all)

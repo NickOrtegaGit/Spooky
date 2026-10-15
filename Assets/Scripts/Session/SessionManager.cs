@@ -16,6 +16,10 @@ using UnityEngine.SceneManagement;
 /// and the house's SpawnManager does not exist until the house loads — so
 /// the server spawns each player object itself once every client has the
 /// house loaded, then tells the house's spawners to go.
+///
+/// Who sits where lives in SessionRoster, spawned when the van loads. Each
+/// client's name and skin arrive in its connection request and wait here
+/// until it can be seated.
 /// </summary>
 [RequireComponent(typeof(NetworkManager))]
 public class SessionManager : MonoBehaviour
@@ -34,7 +38,14 @@ public class SessionManager : MonoBehaviour
     /// <summary>Server only. True from Continue until the session ends; late joins are refused.</summary>
     public bool InHouse { get; private set; }
 
+    [Tooltip("Prefab with a NetworkObject and SessionRoster. Must be in DefaultNetworkPrefabs.asset.")]
+    [SerializeField] private GameObject rosterPrefab;
+
     private NetworkManager nm;
+
+    // Server only. Filled at approval, which runs before a client is
+    // connected — and before the roster exists, for the host.
+    private readonly Dictionary<ulong, ConnectionPayload> payloads = new Dictionary<ulong, ConnectionPayload>();
 
     private void Awake()
     {
@@ -60,6 +71,7 @@ public class SessionManager : MonoBehaviour
         nm.ConnectionApprovalCallback = ApproveConnection;
         nm.OnServerStarted += OnServerStarted;
         nm.OnServerStopped += OnServerStopped;
+        nm.OnClientConnectedCallback += OnClientConnected;
         nm.OnClientDisconnectCallback += OnClientDisconnect;
     }
 
@@ -72,6 +84,7 @@ public class SessionManager : MonoBehaviour
         nm.ConnectionApprovalCallback = null;
         nm.OnServerStarted -= OnServerStarted;
         nm.OnServerStopped -= OnServerStopped;
+        nm.OnClientConnectedCallback -= OnClientConnected;
         nm.OnClientDisconnectCallback -= OnClientDisconnect;
     }
 
@@ -100,14 +113,23 @@ public class SessionManager : MonoBehaviour
             return;
         }
 
+        payloads[request.ClientNetworkId] = ConnectionPayload.Decode(request.Payload);
         response.Approved = true;
+    }
+
+    private void OnClientConnected(ulong clientId)
+    {
+        if (nm.IsServer) SeatClient(clientId);
     }
 
     private void OnClientDisconnect(ulong clientId)
     {
-        // On the server this fires for every client that leaves; the van's
-        // seats will care about that. Here only our own disconnect matters.
-        if (nm.IsServer) return;
+        if (nm.IsServer)
+        {
+            payloads.Remove(clientId);
+            if (SessionRoster.Instance != null) SessionRoster.Instance.ServerRemove(clientId);
+            return;
+        }
 
         string reason = string.IsNullOrEmpty(nm.DisconnectReason)
             ? "Lost connection to the host."
@@ -139,6 +161,10 @@ public class SessionManager : MonoBehaviour
     {
         PlayerProfile.MenuMessage = message;
 
+        // A refused or dropped client is usually sitting in the dark
+        // mid-transition; the menu rising out of it keeps the one-shot feel.
+        ScreenTransition.Next = ScreenTransition.Entry.FromBelow;
+
         if (RelayConnectionManager.Instance != null) RelayConnectionManager.Instance.Disconnect();
         else if (nm.IsListening) nm.Shutdown();
 
@@ -154,12 +180,14 @@ public class SessionManager : MonoBehaviour
     private void OnServerStopped(bool wasHost)
     {
         InHouse = false;
+        payloads.Clear();
         if (nm.SceneManager != null) nm.SceneManager.OnLoadEventCompleted -= OnLoadEventCompleted;
     }
 
     private void OnLoadEventCompleted(string sceneName, LoadSceneMode mode,
                                       List<ulong> clientsCompleted, List<ulong> clientsTimedOut)
     {
+        if (sceneName == SceneNames.Van) SpawnRoster();
         if (sceneName != SceneNames.House) return;
 
         // Anyone who never finished loading cannot be given a player in a
@@ -175,6 +203,39 @@ public class SessionManager : MonoBehaviour
         }
 
         HouseReady?.Invoke();
+    }
+
+    private void SpawnRoster()
+    {
+        if (SessionRoster.Instance != null) return;
+
+        if (rosterPrefab == null)
+        {
+            Debug.LogError("SessionManager has no roster prefab; the van will have no seats.", this);
+            return;
+        }
+
+        // DestroyWithScene off: NGO carries it out of the van into the house.
+        GameObject roster = Instantiate(rosterPrefab);
+        roster.GetComponent<NetworkObject>().Spawn(destroyWithScene: false);
+
+        // Everyone who connected before it existed — at least the host.
+        foreach (ulong clientId in nm.ConnectedClientsIds)
+        {
+            SeatClient(clientId);
+        }
+    }
+
+    private void SeatClient(ulong clientId)
+    {
+        // Before the van has loaded there is no roster; SpawnRoster seats
+        // everyone already connected when it arrives.
+        if (SessionRoster.Instance == null) return;
+
+        payloads.TryGetValue(clientId, out ConnectionPayload payload);
+        if (string.IsNullOrEmpty(payload.name)) payload.name = ConnectionPayload.DefaultName;
+
+        SessionRoster.Instance.ServerAdd(clientId, payload);
     }
 
     private void SpawnPlayer(ulong clientId)

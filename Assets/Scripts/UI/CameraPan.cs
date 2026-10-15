@@ -1,0 +1,141 @@
+using System;
+using System.Collections;
+using UnityEngine;
+
+/// <summary>
+/// Slow vertical camera pans into and out of darkness, so the menu, the
+/// character screen and the van feel like one continuous shot. Each scene's
+/// camera carries one.
+///
+/// On load it reads ScreenTransition and, if asked, starts a screen's worth
+/// above or below its rest position — somewhere with nothing drawn, so the
+/// camera's black background is all that shows — and pans home. Leaving is
+/// the reverse, and the scene load happens once the screen is black.
+///
+/// The camera's Background must be the same black as the art's darkest
+/// area, or the seam shows.
+/// </summary>
+[RequireComponent(typeof(Camera))]
+public class CameraPan : MonoBehaviour
+{
+    public enum Direction { Up, Down }
+
+    [Tooltip("How far past rest the camera goes into the dark, in world units. " +
+             "Must clear everything drawn: at camera Size 10 the view is 20 " +
+             "units tall, so at least 20 plus however far the art reaches.")]
+    [SerializeField] private float distance = 24f;
+
+    [SerializeField] private float duration = 2.5f;
+    [SerializeField] private AnimationCurve ease = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+
+    [Tooltip("Round the camera to whole art pixels while moving, so pixel art " +
+             "steps rather than shimmers.")]
+    [SerializeField] private bool snapToPixels = true;
+    [SerializeField] private float pixelsPerUnit = 16f;
+
+    [Header("UI")]
+    [Tooltip("Optional. The screen's overlay UI, faded out while the camera " +
+             "moves — an overlay does not travel with the camera.")]
+    [SerializeField] private CanvasGroup ui;
+    [SerializeField] private float uiFadeDuration = 0.4f;
+
+    private Vector3 rest;
+    private Coroutine running;
+
+    public bool IsPanning => running != null;
+
+    private void Awake()
+    {
+        rest = transform.position;
+
+        ScreenTransition.Entry entry = ScreenTransition.Take();
+        if (entry == ScreenTransition.Entry.None) return;
+
+        // Hide the UI and start in the dark before the first frame draws.
+        float side = entry == ScreenTransition.Entry.FromAbove ? 1f : -1f;
+        transform.position = rest + Vector3.up * (distance * side);
+        SetUi(0f, false);
+
+        running = StartCoroutine(PanInRoutine());
+    }
+
+    /// <summary>Pans into the dark, then calls onDark with the screen fully black.</summary>
+    public void PanOut(Direction direction, Action onDark)
+    {
+        if (running != null) StopCoroutine(running);
+        running = StartCoroutine(PanOutRoutine(direction, onDark));
+    }
+
+    /// <summary>Pans back to rest from wherever the camera is — for a transition that was abandoned.</summary>
+    public void PanIn()
+    {
+        if (running != null) StopCoroutine(running);
+        running = StartCoroutine(PanInRoutine());
+    }
+
+    private IEnumerator PanInRoutine()
+    {
+        yield return Move(transform.position, rest);
+        yield return FadeUi(1f);
+
+        SetUi(1f, true);
+        running = null;
+    }
+
+    private IEnumerator PanOutRoutine(Direction direction, Action onDark)
+    {
+        SetUi(ui != null ? ui.alpha : 0f, false);
+        StartCoroutine(FadeUi(0f));
+
+        float side = direction == Direction.Up ? 1f : -1f;
+        yield return Move(transform.position, rest + Vector3.up * (distance * side));
+
+        running = null;
+        onDark?.Invoke();
+    }
+
+    private IEnumerator Move(Vector3 from, Vector3 to)
+    {
+        for (float t = 0f; t < duration; t += Time.deltaTime)
+        {
+            Place(Vector3.Lerp(from, to, ease.Evaluate(t / duration)));
+            yield return null;
+        }
+
+        Place(to);
+    }
+
+    private void Place(Vector3 position)
+    {
+        if (snapToPixels && pixelsPerUnit > 0f)
+        {
+            position.x = Mathf.Round(position.x * pixelsPerUnit) / pixelsPerUnit;
+            position.y = Mathf.Round(position.y * pixelsPerUnit) / pixelsPerUnit;
+        }
+
+        transform.position = position;
+    }
+
+    private IEnumerator FadeUi(float target)
+    {
+        if (ui == null) yield break;
+
+        float start = ui.alpha;
+        for (float t = 0f; t < uiFadeDuration; t += Time.deltaTime)
+        {
+            ui.alpha = Mathf.Lerp(start, target, t / uiFadeDuration);
+            yield return null;
+        }
+
+        ui.alpha = target;
+    }
+
+    private void SetUi(float alpha, bool interactable)
+    {
+        if (ui == null) return;
+
+        ui.alpha = alpha;
+        ui.interactable = interactable;
+        ui.blocksRaycasts = interactable;
+    }
+}

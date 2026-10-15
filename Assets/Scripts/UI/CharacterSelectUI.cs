@@ -1,4 +1,5 @@
 using TMPro;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -13,6 +14,10 @@ using UnityEngine.UI;
 /// joining client straight into the van, past this screen.
 ///
 /// The skin already showing is the chosen one; cycling is optional.
+///
+/// Continue pans the camera up into the dark while connecting, so the wait
+/// for Relay happens off-screen; the van then pans up into view. A failed
+/// connection pans back down to this screen.
 /// </summary>
 public class CharacterSelectUI : MonoBehaviour
 {
@@ -22,7 +27,12 @@ public class CharacterSelectUI : MonoBehaviour
     [SerializeField] private TMP_InputField nameInput;
 
     [Header("Skin")]
+    [Tooltip("UI preview. Use this or World Preview — the world one pans with the camera.")]
     [SerializeField] private Image preview;
+
+    [Tooltip("World-space preview, e.g. standing in a spotlight sprite.")]
+    [SerializeField] private SpriteRenderer worldPreview;
+
     [SerializeField] private TMP_Text skinNameText;
     [SerializeField] private Button previousButton;
     [SerializeField] private Button nextButton;
@@ -32,6 +42,9 @@ public class CharacterSelectUI : MonoBehaviour
 
     [Tooltip("\"Starting the van...\", or why it did not.")]
     [SerializeField] private TMP_Text statusText;
+
+    [Tooltip("Optional. The camera's pan; without one, scenes just cut.")]
+    [SerializeField] private CameraPan cameraPan;
 
     private int skinIndex;
     private bool busy;
@@ -67,13 +80,14 @@ public class CharacterSelectUI : MonoBehaviour
     private void Update()
     {
         if (busy) return;
+        if (cameraPan != null && cameraPan.IsPanning) return;
 
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
 
         if (keyboard.escapeKey.wasPressedThisFrame)
         {
-            SceneManager.LoadScene(SceneNames.MainMenu);
+            BackToMenu();
             return;
         }
 
@@ -102,6 +116,8 @@ public class CharacterSelectUI : MonoBehaviour
             preview.sprite = skin?.preview;
             preview.enabled = skin?.preview != null;
         }
+
+        if (worldPreview != null) worldPreview.sprite = skin?.preview;
 
         if (skinNameText != null) skinNameText.text = skin?.displayName ?? string.Empty;
     }
@@ -134,17 +150,31 @@ public class CharacterSelectUI : MonoBehaviour
         busy = true;
         RefreshInteractable();
 
+        // Sent with the connection request; the host's own goes through the
+        // same approval, so both paths are seated the same way.
+        NetworkManager.Singleton.NetworkConfig.ConnectionData = ConnectionPayload.Encode(name, skinIndex);
+
         bool hosting = PlayerProfile.PendingIntent == PlayerProfile.Intent.Host;
         SetStatus(hosting ? "Starting the van..." : "Catching up to the van...");
+
+        // Up into the dark while connecting; the van continues up. The pan
+        // and the connection run together and the van waits for both.
+        bool dark = cameraPan == null;
+        ScreenTransition.Next = ScreenTransition.Entry.FromBelow;
+        if (cameraPan != null) cameraPan.PanOut(CameraPan.Direction.Up, () => dark = true);
 
         bool ok = hosting
             ? await relay.StartHostAsync()
             : await relay.JoinWithCodeAsync(PlayerProfile.PendingJoinCode);
 
+        while (this != null && !dark) await Awaitable.NextFrameAsync();
         if (this == null) return;
 
         if (!ok)
         {
+            ScreenTransition.Next = ScreenTransition.Entry.None;
+            if (cameraPan != null) cameraPan.PanIn();
+
             busy = false;
             SetStatus(hosting
                 ? "Couldn't start the van. Check your connection and try again."
@@ -156,6 +186,24 @@ public class CharacterSelectUI : MonoBehaviour
         // A joining client waits here: NGO loads the host's van for it once
         // the connection is approved, and a refusal sends it back to the menu.
         if (hosting) SessionManager.Instance.LoadVan();
+    }
+
+    private void BackToMenu()
+    {
+        busy = true;
+        RefreshInteractable();
+
+        // Up into the dark; the menu rises back into its sky.
+        ScreenTransition.Next = ScreenTransition.Entry.FromBelow;
+
+        if (cameraPan != null)
+        {
+            cameraPan.PanOut(CameraPan.Direction.Up, () => SceneManager.LoadScene(SceneNames.MainMenu));
+        }
+        else
+        {
+            SceneManager.LoadScene(SceneNames.MainMenu);
+        }
     }
 
     private void SetStatus(string status)

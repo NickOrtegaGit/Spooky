@@ -33,7 +33,16 @@ public abstract class PanelMinigame : Minigame
         if (panel != null)
         {
             panelShownPosition = panel.anchoredPosition;
-            panelHiddenPosition = panelShownPosition + new Vector2(0f, -Screen.height);
+
+            // anchoredPosition is in canvas units, not pixels. Under Scale
+            // With Screen Size the two differ by the canvas scale factor, so
+            // convert — plus the panel's own height, so it clears the bottom
+            // edge however it is anchored.
+            Canvas canvas = panel.GetComponentInParent<Canvas>();
+            float scale = canvas != null && canvas.rootCanvas.scaleFactor > 0f ? canvas.rootCanvas.scaleFactor : 1f;
+            float drop = Screen.height / scale + panel.rect.height;
+
+            panelHiddenPosition = panelShownPosition + new Vector2(0f, -drop);
             panel.anchoredPosition = panelHiddenPosition;
         }
 

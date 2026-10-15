@@ -49,6 +49,10 @@ Visually the panel is the **FNAF camera-flip**: it slides up over the world,
 you are committed while it is up, and dropping it returns you to play. Every
 task shares that framing, so a new minigame only has to fill the panel.
 
+**Every panel prefab's Canvas Scaler must be Scale With Screen Size, 1920x1080,
+Match 1.** Constant Pixel Size looks right in the zoomed Game view and shrinks
+in a fullscreen build. See [[Progress Log]] 2026-10-08.
+
 ### Why the highlight needed a shader
 
 `SpriteRenderer.color` **multiplies** the texture, so setting it white
@@ -146,6 +150,100 @@ Gotchas, all of which cost time:
   art: 64px art → 512 (8x). Anything else resamples unevenly.
 - Unity's `Light` and `Light 2D` are different components — the 3D one does
   nothing to sprites. Already in [[Progress Log]]; hit again anyway.
+
+### Planned: the sink ducky
+
+*"The baby's rubber ducky went down the sink."* Fish it out with a hook on a
+string without touching anything. Designed 2026-10-13; art for the pipe,
+obstacles and ducky exists.
+
+**The view.** The panel shows the inside of the drain pipe: a narrow vertical
+shaft, bathroom tiles either side. The hook stays at the **center** of the
+panel, hanging from a string drawn as a **straight line from the top edge of
+the panel** to the hook. Hook and string stay put on screen; only the pipe and
+obstacles **scroll up** past them at a fixed pace, so it reads as descending.
+
+**Controls.** **A and D** move the **top of the string** left and right; the
+hook is never moved directly. It hangs below and **swings as a pendulum**.
+Holding a key accelerates the string's top toward a top speed; releasing
+brakes it. A **brief tap** moves it slightly and barely sways the hook. A
+**long hold** covers more ground, and stopping from that speed throws a wide
+swing. The descent speed is not the player's to control.
+
+The swing is not scripted: a pendulum swings when its pivot speeds up or
+slows down, so the tap-versus-hold trade-off falls out of the physics.
+Tunables are acceleration, top speed and braking (harder braking, bigger
+swing on stop). The pivot is clamped to the pipe's width.
+
+**Hazards.** The pipe walls the whole way, plus metal obstacles placed by
+hand — spikes off either wall, curved blades, knobs in the middle.
+
+**Failure.** Touching a wall or an obstacle at any point: the hook falls off
+the string with a **loud clang**, and the task fails. That clang is a
+[[Noise]] event. Restart from the top.
+
+**The run.**
+1. Down — scroll through the course.
+2. At the ducky's level, **scrolling stops** until the player steers the hook
+   onto the ducky. Touching its collider swaps the hook to a **hook-with-
+   ducky** sprite immediately.
+3. Up — the scroll reverses through the same course.
+4. Reaching the top completes the task.
+
+The skill is moving fast enough to clear obstacles in time, smoothly enough
+that the swing does not throw you into a wall.
+
+**The way up is harder without new obstacles:**
+- The hook-with-ducky sprite is bigger, and **its collider is too** — the
+  duck clipping a spike fails like the hook would.
+- It swings longer: **less damping** while carrying the duck.
+- **The framing flips.** After the pickup the string slowly pays out to a
+  longer length, so the hook sinks toward the bottom of the window and more
+  of the pipe *above* — where obstacles now come from — is visible. The
+  string's top stays at the frame's top edge; it is the pivot. While paying
+  out, the string's top climbs faster by the amount let out, so the hook
+  itself rises at full speed from the pickup — only the framing shifts. A
+  longer string also swings slower and wider, which adds to the heavier feel.
+
+Decisions:
+- It is visually a **hook**, not a magnet. No explanation needed.
+- **No double pendulum.** The ducky does not hang on its own string.
+- The real drain's U-bend is ignored.
+- The hook stays **upright** (rotation frozen). Only the string's angle shows
+  the swing — a rotating 8px hook reads as noise, and an upright one keeps its
+  hitbox predictable.
+- **Less damping** is the only "heavier" change on the way up. Pickup swaps
+  both the sprite and the collider (larger, to cover the duck).
+- Pipe, each obstacle, and the ducky are **separate sprites** (the combined
+  image was a mockup).
+
+#### Build notes
+
+- **Same stage setup as the dish stack** — an off-screen physics scene filmed
+  into a low-res RenderTexture. The swinging hook rotates; rendering at art
+  resolution keeps that pixel-correct.
+- The pendulum is real 2D physics: a kinematic **anchor** at the top, the hook
+  a dynamic body on a joint below it. The swing falls out of the physics
+  rather than being animated.
+- **Mass alone does not make a pendulum feel heavier** — period does not
+  depend on mass, and a kinematic anchor gives the mass nothing to push
+  against. Hence less damping instead.
+- **The hook moves down through a still course**; the stage camera follows
+  it. On screen this is identical to the pipe scrolling past a fixed hook,
+  but static colliders give reliable contacts — moving every obstacle into a
+  swinging body is where hits get missed.
+- The string is a **white, 1-art-pixel `LineRenderer`** between anchor and
+  hook, redrawn each frame (the white line in the 2026-10-13 mockup is the
+  target look). On the low-res stage a diagonal comes out as a clean pixel
+  staircase.
+- A/D also move the player, but `PlayerMovement` already ignores input while
+  a minigame is busy.
+- Walls and obstacles are colliders; any contact from the hook fails.
+- **Obstacles must be separate sprites from the pipe** — their own Aseprite
+  layers or files — each with a polygon collider shaped to its pixels. Painted
+  into the pipe image, Unity cannot tell them from the background. Separate
+  also means the course can be rearranged without redrawing the pipe.
+- The pipe is one tall image (or stacked segments).
 
 ### Reference minigame: the typewriter
 

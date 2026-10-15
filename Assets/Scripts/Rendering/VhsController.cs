@@ -6,8 +6,10 @@ using UnityEngine;
 /// player. Purely visual and entirely local — every client computes its own
 /// dread level, nothing replicates.
 ///
-/// Put this on one object in the scene and assign the same material the
-/// VhsRenderFeature uses.
+/// Lives on the NetworkManager object in MainMenu, so it persists and the
+/// effect runs in every scene — baseline in the menus, gameplay-driven in the
+/// house. Only one may exist: two would fight over the same material. Assign
+/// the same material the VhsRenderFeature uses.
 /// </summary>
 public class VhsController : MonoBehaviour
 {

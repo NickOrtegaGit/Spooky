@@ -16,6 +16,32 @@ Magee**, drives the van to each job.
 
 The lobby *is* the van ride. See [[#Van]].
 
+## One continuous shot
+
+The three local screens and the van feel like a single camera move. Each
+scene's camera carries `CameraPan`, which can start a screen's height into
+darkness and pan home, or pan out into darkness before the next scene loads.
+Every cut happens on pure black, so it does not show.
+
+```
+MainMenu    sky ──pans down──▶ black        (load Character)
+Character   black ──pans down──▶ spotlight
+            spotlight ──pans up──▶ black    (Relay connects meanwhile)
+Van         black ──pans up──▶ van
+Esc on Character: pans up ──▶ menu rises back into its sky
+```
+
+`ScreenTransition.Next` carries which way to enter. A client refused or
+dropped back to the menu also rises from below, since it is usually sitting
+in the dark mid-transition.
+
+Overlay UI fades out and in around each pan, because it does not move with
+the camera. Anything that should appear to scroll into view, like the
+character in the spotlight, must be a world sprite.
+
+The VHS effect runs in every scene. `VhsController` lives on the persistent
+NetworkManager object: baseline in menus, gameplay-driven in the house.
+
 ## MainMenu
 
 Two buttons: **Host** and **Join**. No single/multiplayer split — playing solo
@@ -32,7 +58,7 @@ message in `PlayerProfile.MenuMessage` for the menu to show.
 
 ## Character
 
-Name field at the top, skin preview in the middle with arrows either side,
+Name field at the top, skin preview (a world sprite in the spotlight) in the middle with arrows either side,
 Continue in the bottom right. Visual reference: a single warm spotlight cone
 on the character against black, pixel arrows.
 
@@ -96,7 +122,12 @@ Joins are refused once the house loads.
 | `PlayerProfile` | static | Intent, pending code, name, skin, menu message |
 | `SkinCatalog` | asset | The selectable looks |
 | `MainMenuUI` / `CharacterSelectUI` | their scenes | The two local screens |
-| `VanPlaceholderUI` | Van | Code, count, host Continue — until real seats |
+| `VanUI` | Van | Code, count, host-only Continue |
+| `SessionRoster` | spawned prefab | Replicated seats; outlives the van |
+| `VanSeatsView` | Van | Draws the roster into four world-space seats |
+| `ConnectionPayload` | static | Name + skin in `ConnectionData` |
+| `CameraPan` | each scene's camera | Pans into and out of darkness between scenes |
+| `ScreenTransition` | static | Which way the next scene's camera enters |
 | `PlayFromMainMenu` | Editor | Play always starts from MainMenu (Tools > Spooky) |
 
 `SessionManager` also destroys the duplicate NetworkManager object that
@@ -105,7 +136,7 @@ across scenes on its own.
 
 ## Build order
 
-1. **Flow** — menu, working character screen, placeholder van, spawner fixes
-2. **Seats** — replicated seat list, name + skin sent in the connection
+1. ~~**Flow**~~ — done 2026-09-26
+2. ~~**Seats**~~ — done 2026-09-26 — replicated seat list, name + skin sent in the connection
    request (`ConnectionData`), host-only Continue, refused joins
 3. **Art** — the van, Mr. Magee, the scroll; character screen polish
