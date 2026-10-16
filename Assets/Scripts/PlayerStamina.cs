@@ -6,8 +6,10 @@ using UnityEngine;
 /// reported its own stamina could sprint forever, and sprinting away from the
 /// monster is exactly the thing worth cheating at.
 ///
-/// The value replicates so the owner's HUD can show it. Other players never
-/// see it: being winded is not something to broadcast to the room.
+/// The amount replicates to the owner only, for the HUD — other players
+/// cannot read how much you have left. Running out entirely is different:
+/// you pant, and anyone nearby hears it. So the exhausted flag replicates to
+/// everyone, and the pant plays on every client from it.
 /// </summary>
 public class PlayerStamina : NetworkBehaviour
 {
@@ -34,13 +36,26 @@ public class PlayerStamina : NetworkBehaviour
              "again after bottoming out. 1 means a full bar.")]
     [SerializeField, Range(0f, 1f)] private float exhaustedResumeFraction = 1f;
 
+    [Header("Sound")]
+    [Tooltip("Positional source for the player's voice — its own, not the " +
+             "footsteps' one: a source's pitch applies to everything it is " +
+             "playing, so every footstep would warp the pant mid-breath. " +
+             "Output: the mixer's SFX group.")]
+    [SerializeField] private AudioSource audioSource;
+
+    [Tooltip("Played once, the moment stamina runs out. Several: one at random.")]
+    [SerializeField] private AudioClip[] pantClips;
+
+    [SerializeField, Range(0f, 0.3f)] private float pitchVariation = 0.05f;
+
     // Server writes, owner reads for its HUD.
     private readonly NetworkVariable<float> stamina = new NetworkVariable<float>(
         0f, NetworkVariableReadPermission.Owner, NetworkVariableWritePermission.Server);
 
-    // Replicated so the owner's HUD can show the locked-out state differently.
+    // Everyone reads this one: the owner's HUD shows the lockout, and every
+    // client plays the pant when it starts. Being out of breath is audible.
     private readonly NetworkVariable<bool> exhausted = new NetworkVariable<bool>(
-        false, NetworkVariableReadPermission.Owner, NetworkVariableWritePermission.Server);
+        false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     private float recoverAtTime;
 
@@ -56,6 +71,37 @@ public class PlayerStamina : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         if (IsServer) stamina.Value = maxStamina;
+
+        exhausted.OnValueChanged += OnExhaustedChanged;
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        exhausted.OnValueChanged -= OnExhaustedChanged;
+    }
+
+    /// <summary>
+    /// Runs on every client. Only the moment of running out pants — not
+    /// recovering, and not a player who joins mid-lockout, since that arrives
+    /// through spawn rather than as a change.
+    /// </summary>
+    private void OnExhaustedChanged(bool previous, bool current)
+    {
+        if (!previous && current) PlayPant();
+    }
+
+    private void PlayPant()
+    {
+        if (audioSource == null || pantClips == null || pantClips.Length == 0) return;
+
+        AudioClip clip = pantClips[Random.Range(0, pantClips.Length)];
+        if (clip == null) return;
+
+        audioSource.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
+        audioSource.PlayOneShot(clip);
+
+        // TODO: running out of breath should be a noise event the monster can
+        // hear once the noise system exists. See Docs/Noise.md.
     }
 
     /// <summary>

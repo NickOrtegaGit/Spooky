@@ -28,12 +28,20 @@ MainMenu    sky ──pans down──▶ black        (load Character)
 Character   black ──pans down──▶ spotlight
             spotlight ──pans up──▶ black    (Relay connects meanwhile)
 Van         black ──pans up──▶ van
+            van ──pans down──▶ black        (host's Continue, on every screen)
+House       loads on black
 Esc on Character: pans up ──▶ menu rises back into its sky
 ```
 
 `ScreenTransition.Next` carries which way to enter. A client refused or
 dropped back to the menu also rises from below, since it is usually sitting
 in the dark mid-transition.
+
+**Leaving the van is synchronized.** The host's Continue closes joins and
+sends `SessionRoster.LeaveVanRpc` to everyone; every client's van camera pans
+into the dark, and the host loads the house once its own pan finishes. The
+house therefore always appears from black, and the van's driving loop fades
+out with the camera instead of cutting off.
 
 Overlay UI fades out and in around each pan, because it does not move with
 the camera. Anything that should appear to scroll into view, like the

@@ -51,7 +51,13 @@ speed costs distance. Walking still sets velocity directly and turns on a dime.
 client reporting its own stamina could sprint forever, and sprinting away from
 the monster is exactly what is worth cheating at. The value replicates with
 `NetworkVariableReadPermission.Owner`, so **only you ever receive your own
-stamina**; other clients cannot see it at all.
+stamina**; other clients cannot see how much you have left.
+
+The one exception is **running out**. The `exhausted` flag replicates to
+everyone, because bottoming out makes you **pant** — positional, heard by
+anyone nearby, played once on every client from the flag (decided
+2026-10-16). How much you have left stays private; that you are spent does
+not. The pant should become a [[Noise]] event too.
 
 Running the bar to empty locks sprinting out until it refills, and waits
 `exhaustedRecoveryDelay` before recovery even begins — the Breath of the Wild

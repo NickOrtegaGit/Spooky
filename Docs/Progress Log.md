@@ -416,12 +416,187 @@ Rules for this to hold:
 - Menu art must cover the full 512x320 screen at camera Size 10, 16 PPU.
 - Backgrounds use Sprite-Unlit-Default so 2D lighting cannot dim them.
 
+## 2026-10-15 — the sink ducky minigame, and pixel-true panels
+
+**Verified working.** The second real minigame. Fish a rubber ducky out of
+the sink drain on a hook and string without touching the pipe. Full design
+and as-built setup in [[Tasks]].
+
+- A/D move the string's top with its own speed: holding accelerates,
+  releasing brakes. The hook hangs on a `DistanceJoint2D` and swings as a
+  real pendulum, so a tap barely sways it and stopping from a long hold
+  throws it wide. Nothing about the swing is animated.
+- The hook really descends through a still course with the stage camera
+  following — identical on screen to the pipe scrolling, but static
+  colliders give reliable contacts.
+- Descent stops at the duck until the hook touches it; the hook swaps to a
+  hook-with-ducky sprite and larger collider, damping drops, and it climbs
+  back up the same course. On the way up the string pays out longer, so the
+  hook sits low in the window and more of the pipe above is in view.
+- Any wall or obstacle contact knocks the hook off: it turns solid, rebounds,
+  spins and clatters down the pipe. The clang will be a [[Noise]] event.
+- One hint, faded after a configurable hold.
+
+Also: **`IntegerScaleRawImage`** — sizes a minigame's RawImage so every art
+pixel is a whole number of screen pixels. Applied to the dish stack too,
+whose RenderTexture went from 256 Bilinear to 64 Point. Both panels now
+scale up together and render exactly as drawn.
+
+### Problems hit, and fixes
+
+A long list, nearly all setup rather than code. The rules they produced are
+in [[Tasks]] under the sink ducky's "As built".
+
+- **The task completed instantly** — its Minigame Prefab slot was empty.
+  `TaskObject` logs this; check the Console first.
+- **The RenderTexture was black.** The stage camera sat at z 0, the same
+  depth as its sprites, inside the near clip plane. Not the render-feature
+  problem from the dish stack, which was already fixed for every camera with
+  a target texture.
+- **Squashed pixels**, three times over. The texture, camera Size and
+  RawImage disagreed on aspect (256x96, 256x256, then a 384x576 RawImage on a
+  square texture). All three must describe the same rectangle.
+- **"No panel frame."** The dish's frame was never UI — it is
+  `dishbackdrop`, a sprite its camera films. The sink's camera moves, so its
+  frame went on the camera as a child. Then the black area poked past the
+  frame's rounded corners from an opaque camera background; fixed with a
+  transparent background and a black-filled backing sprite behind the pipe.
+- **Uneven pixel sizes** — a Scale With Screen Size canvas gave ~8.5 screen
+  pixels per art pixel. Hence `IntegerScaleRawImage` plus Pixel Perfect.
+- **The hook touched nothing.** Its BoxCollider2Ds were 0.0001 across (added
+  before the sprite) and the duck's collider was a trigger — trigger against
+  trigger reports nothing.
+- **Retries started at the bottom of the pipe.** The camera-to-start offset
+  was measured from wherever the last run left the camera. Now measured once
+  on load.
+- **The hook fell straight through the walls** on failure — triggers do not
+  push. Knock-off turns its collider solid.
+- **No rope**: the LineRenderer had no material, was 16px wide, and shared
+  the pipe's sorting order.
+- **The rope missed the eye after pickup** — the two hook sprites draw it in
+  different places. Second attach point; the pickup shifts the hook to meet
+  the string. Fixing it exposed a reset reading the attach point before the
+  hook went back to bare.
+- **The climb seemed to stall** after pickup: paying out the string
+  subtracted from the hook's climb. The string's top now climbs the extra.
+- **The run ended one obstacle early** — finish was judged by the string's
+  top, which the longer string leaves above the hook. Judged by the hook now.
+- **The duck hung out of frame** — ascent rope length is bounded by the duck,
+  not the hook.
+- The camera's pixel snap was left at 64 after trying a 256 texture; it must
+  match the texture's texels per unit (16).
+
+## 2026-10-16 — audio: mixer and door sounds
+
+**Verified working.** The first sounds in the game. See [[Audio]].
+
+- `SpookyMixer` with Master → SFX / UI / Music. SFX carries the shared retro
+  treatment (Lowpass ~6 kHz, gentle SFX Reverb); UI stays dry. All four
+  volumes exposed.
+- `AudioVolume` on the persistent NetworkManager object: 0–1 volumes saved in
+  PlayerPrefs, converted to decibels, applied at launch — ready for a
+  settings menu.
+- Doors open and close with sound, heard by every client near them. The
+  sound is never networked: `Door.OnOpenChanged` runs on every client when
+  the replicated `isOpen` flips, and plays locally. Random clip from a list,
+  ±8% pitch, positional through the SFX group.
+- Wrote [[Audio]]: recording on iPhone, Audacity cleanup, the PS1 look,
+  licensing, and the rules below.
+
+### Problems hit, and fixes
+
+- **Silent doors with no error.** Two AudioListeners: the sink stage's camera
+  kept the one every new camera gets, and Unity heard through it — 500 units
+  from the house, beyond every door's range. One listener, on Main Camera.
+- **A 2D camera is 10 units from everything.** Default 3D rolloff made even
+  an adjacent door near-silent; Linear, Min Distance 10.
+- `AudioMixer.SetFloat` in Awake is ignored — volumes are applied in Start.
+- Voice Memos `.m4a` will not open in Audacity without FFmpeg; `afconvert`
+  converts to WAV with nothing installed. The file being AAC, not ALAC, also
+  showed the Lossless setting had not been on.
+
+## 2026-10-16 (later) — door bursts, footsteps, flashlight click
+
+**Burst and footsteps verified working.** See [[Audio]].
+
+- **Door burst.** Sprinting through a door now plays its own sound. A burst
+  and an ordinary open used to replicate identically, so `openedByBurst`
+  replicates beside `isOpen`; clients wait a frame after the open, then pick
+  `burstClips` (falling back to the open clips).
+- **Footsteps.** `PlayerFootsteps` plays a step every stride covered, on
+  every client for every visible player — no networking, since movement is
+  already replicated. Separate walk and sprint sets, read from the animation
+  state so the sound always matches what is on screen. Your own steps play
+  quieter (`ownVolume`).
+- **Flashlight click** on pickup and on every toggle, from the replicated
+  `isOn`. Dropping is silent. *Built, not yet verified.*
+
+### Problems hit, and fixes
+
+- `return` inside an iterator does not compile — `yield break`. Caught
+  before Unity did.
+- Per-frame distance cannot decide "stopped": a host's copy of a player
+  moves only on physics frames, and the frames between read as zero. The
+  footsteps use the replicated moving flag instead.
+- Default stride from the movement speeds was too quick for the walk cycle;
+  the rule is speed ÷ footfalls per second of the animation.
+
+## 2026-10-16 (evening) — panting, menu clicks, ambience, the van's engine
+
+Sounds for the menus and the van, and the panting. See [[Audio]].
+
+**Verified working:** panting, menu ambience, engine start, driving loop,
+the synchronized van exit. **Built, not explicitly confirmed:** UI clicks,
+flashlight click.
+
+- **Panting.** Running stamina dry pants once, heard by everyone nearby.
+  Decided 2026-10-16: how much stamina you have stays private, but being
+  spent is audible — `exhausted` now replicates to everyone (the amount stays
+  owner-only). The pant plays from its own **Voice** AudioSource, because a
+  source's pitch applies to everything it is playing and every footstep
+  would warp the breath. Recorded in [[Player]].
+- **UI clicks.** `UISounds` on the persistent object hooks every Button in
+  each scene as it loads, inactive ones included; keys that do a button's
+  job click too. Made in jsfxr.
+- **Menu ambience.** Wind and a creepy owl bed, kept as **two separate
+  loops** rather than one mixed file — different lengths repeat together far
+  less often, and they balance independently. `AmbienceLoop` follows
+  `CameraPan.Darkness`, so the sound fades with the shot and is already
+  silent when the scene changes on black. New **Ambience** mixer group and
+  volume channel.
+- **The van's engine and drive.** The engine turns over on the character
+  screen's Continue, through `PersistentSfx` so the scene change cannot cut
+  it. The driving loop rises in with the van.
+- **Leaving the van is now a pan on every screen.** The host's Continue
+  closes joins and RPCs every client to pan into the dark; the host loads the
+  house once its own pan finishes. Previously the house cut in instantly,
+  which would have chopped the driving loop mid-sound. See [[Session Flow]].
+
+### Problems hit, and fixes
+
+- **Hiss between breaths** — the pant was exported **8-bit**, which turns
+  everything below ~−46 dBFS into quantization noise; measured against the
+  16-bit original's −63. My own earlier advice. 16-bit always; retro comes
+  from the Unity side.
+- The 16-bit pant was un-normalized (peak −24 dBFS). Order: Noise Reduction,
+  then Normalize, then a Noise Gate for the gaps.
+- **Wind dipped at the loop point.** Crossfade Tracks' *Automatic* direction
+  guessed wrong on a very quiet recording; set Alternating Out / In
+  explicitly, with Constant Power, then normalize.
+- The engine start ended abruptly — a Studio Fade Out on the file.
+- `UISounds` and `PersistentSfx` cannot share one AudioSource: the click
+  belongs to the UI group, the engine to SFX. `PersistentSfx` sits on its own
+  child object.
+
 ## Next
 
 - [ ] **Noise system** — the monster cannot hear, so tasks are not yet
       dangerous. [[Noise]] has the design; [[Monster AI]] needs an investigate
       state. Probably the highest-value thing left.
-- [ ] **Sink ducky minigame** — designed, art exists ([[Tasks]])
+- [ ] More sounds — sink clang, dishes ([[Audio]]); confirm UI and flashlight clicks
+- [ ] Owl hoots as random one-shots if the ambience loop's owls repeat noticeably
+- [ ] Sink ducky: assign a **clang** clip, and make it a noise event once
+      [[Noise]] exists. Course difficulty is being tuned by hand.
 - [ ] More minigames — lightbulb, fireplace, sweeping ([[Tasks]])
 - [ ] Set **Player Layers** on both door prefabs — it defaults to Everything,
       so the close-push currently sweeps the monster too ([[House Layout]])

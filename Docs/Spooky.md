@@ -30,6 +30,7 @@ Tone: scary but silly, not grim.
 - [[House Layout]]
 - [[Art Pipeline]]
 - [[Shaders]]
+- [[Audio]]
 
 ## Why this project
 

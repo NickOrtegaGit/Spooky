@@ -45,6 +45,13 @@ public class SessionRoster : NetworkBehaviour
     /// </summary>
     public static event Action Changed;
 
+    /// <summary>
+    /// Fired on every client when the host leaves the van for the house, so
+    /// each screen can pan into the dark — and its driving sound fade with it
+    /// — before the house loads.
+    /// </summary>
+    public static event Action LeavingVan;
+
     private readonly NetworkList<SeatEntry> entries = new NetworkList<SeatEntry>();
 
     public int Count => entries.Count;
@@ -108,6 +115,15 @@ public class SessionRoster : NetworkBehaviour
 
         entries.Add(new SeatEntry { ClientId = clientId, Seat = seat, Name = name, Skin = payload.skin });
     }
+
+    /// <summary>Server only. Tells every client the van is leaving.</summary>
+    public void ServerLeaveVan()
+    {
+        if (IsServer) LeaveVanRpc();
+    }
+
+    [Rpc(SendTo.Everyone)]
+    private void LeaveVanRpc() => LeavingVan?.Invoke();
 
     /// <summary>Server only. Frees a leaving client's seat.</summary>
     public void ServerRemove(ulong clientId)

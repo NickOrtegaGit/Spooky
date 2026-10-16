@@ -44,6 +44,15 @@ public class CameraPan : MonoBehaviour
 
     public bool IsPanning => running != null;
 
+    /// <summary>
+    /// 0 at rest, 1 a full pan distance away in the dark. Anything that should
+    /// fade with the shot — ambience — can follow this instead of timing its
+    /// own fade against the pan.
+    /// </summary>
+    public float Darkness => distance > 0f
+        ? Mathf.Clamp01(Mathf.Abs(transform.position.y - rest.y) / distance)
+        : 0f;
+
     private void Awake()
     {
         rest = transform.position;

@@ -46,6 +46,10 @@ public class CharacterSelectUI : MonoBehaviour
     [Tooltip("Optional. The camera's pan; without one, scenes just cut.")]
     [SerializeField] private CameraPan cameraPan;
 
+    [Tooltip("Played on Continue — the van's engine turning over as the camera " +
+             "rises into the dark. Survives the scene change.")]
+    [SerializeField] private AudioClip continueClip;
+
     private int skinIndex;
     private bool busy;
 
@@ -61,7 +65,12 @@ public class CharacterSelectUI : MonoBehaviour
         nameInput.characterLimit = PlayerProfile.MaxNameLength;
         nameInput.text = PlayerProfile.Name;
         nameInput.onValueChanged.AddListener(_ => RefreshInteractable());
-        nameInput.onSubmit.AddListener(_ => OnContinue());
+        // Enter does Continue's job, so it clicks like Continue.
+        nameInput.onSubmit.AddListener(_ =>
+        {
+            UISounds.Click();
+            OnContinue();
+        });
 
         previousButton.onClick.AddListener(() => Cycle(-1));
         nextButton.onClick.AddListener(() => Cycle(+1));
@@ -95,8 +104,17 @@ public class CharacterSelectUI : MonoBehaviour
         // caret. Click off the field to cycle skins by key.
         if (nameInput.isFocused) return;
 
-        if (keyboard.aKey.wasPressedThisFrame || keyboard.leftArrowKey.wasPressedThisFrame) Cycle(-1);
-        if (keyboard.dKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame) Cycle(+1);
+        // Keys do the arrow buttons' job, so they click like them.
+        if (keyboard.aKey.wasPressedThisFrame || keyboard.leftArrowKey.wasPressedThisFrame)
+        {
+            UISounds.Click();
+            Cycle(-1);
+        }
+        if (keyboard.dKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame)
+        {
+            UISounds.Click();
+            Cycle(+1);
+        }
     }
 
     private void Cycle(int direction)
@@ -156,6 +174,8 @@ public class CharacterSelectUI : MonoBehaviour
 
         bool hosting = PlayerProfile.PendingIntent == PlayerProfile.Intent.Host;
         SetStatus(hosting ? "Starting the van..." : "Catching up to the van...");
+
+        PersistentSfx.Play(continueClip);
 
         // Up into the dark while connecting; the van continues up. The pan
         // and the connection run together and the van waits for both.

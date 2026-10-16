@@ -53,6 +53,13 @@ task shares that framing, so a new minigame only has to fill the panel.
 Match 1.** Constant Pixel Size looks right in the zoomed Game view and shrinks
 in a fullscreen build. See [[Progress Log]] 2026-10-08.
 
+**A RawImage showing pixel art gets `IntegerScaleRawImage`, and its canvas
+gets Pixel Perfect.** The canvas scales by an arbitrary factor, so art pixels
+land on 8 or 9 screen pixels unevenly; the component picks the largest whole
+multiple that fits under `maxScreenHeight`. That value is the size knob — use
+the same one on every panel so minigames match. Text that should stay on the
+art is a child of the RawImage, anchored to it.
+
 ### Why the highlight needed a shader
 
 `SpriteRenderer.color` **multiplies** the texture, so setting it white
@@ -146,16 +153,18 @@ Gotchas, all of which cost time:
   Two colliders at different densities give a plate a center-weighted mass.
 - A RenderTexture wants `R8G8B8A8_SRGB` and **Point** filtering. UNORM renders
   dark; bilinear renders soft.
-- For crisp pixels the RawImage must be an **integer multiple** of the stage
+- (Now handled by `IntegerScaleRawImage`, 2026-10-15; the stage texture is
+  64x64 Point, the backdrop's real resolution.) For crisp pixels the RawImage
+  must be an **integer multiple** of the stage
   art: 64px art → 512 (8x). Anything else resamples unevenly.
 - Unity's `Light` and `Light 2D` are different components — the 3D one does
   nothing to sprites. Already in [[Progress Log]]; hit again anyway.
 
-### Planned: the sink ducky
+### Built: the sink ducky
 
 *"The baby's rubber ducky went down the sink."* Fish it out with a hook on a
-string without touching anything. Designed 2026-10-13; art for the pipe,
-obstacles and ducky exists.
+string without touching anything. Designed 2026-10-13, **built and verified
+2026-10-15**. `Assets/Scripts/Minigames/SinkDucky*.cs`, `SinkHook.cs`.
 
 **The view.** The panel shows the inside of the drain pipe: a narrow vertical
 shaft, bathroom tiles either side. The hook stays at the **center** of the
@@ -178,9 +187,11 @@ swing on stop). The pivot is clamped to the pipe's width.
 **Hazards.** The pipe walls the whole way, plus metal obstacles placed by
 hand — spikes off either wall, curved blades, knobs in the middle.
 
-**Failure.** Touching a wall or an obstacle at any point: the hook falls off
-the string with a **loud clang**, and the task fails. That clang is a
-[[Noise]] event. Restart from the top.
+**Failure.** Touching a wall or an obstacle at any point knocks the hook off
+the string with a **loud clang**: it rebounds off what it hit, spins, and
+clatters down the pipe off the walls before the panel drops. The task fails;
+restart from the top. The clang should be a [[Noise]] event once that system
+exists (TODO in `OnHazardHit`). No clang clip is assigned yet.
 
 **The run.**
 1. Down — scroll through the course.
@@ -188,7 +199,9 @@ the string with a **loud clang**, and the task fails. That clang is a
    onto the ducky. Touching its collider swaps the hook to a **hook-with-
    ducky** sprite immediately.
 3. Up — the scroll reverses through the same course.
-4. Reaching the top completes the task.
+4. The **hook** climbing past the finish completes the task — the stage's
+   optional `FinishLine`, or the hook's starting height. Judged by the hook,
+   not the string's top: the string is longer on the way up.
 
 The skill is moving fast enough to clear obstacles in time, smoothly enough
 that the swing does not throw you into a wall.
@@ -216,6 +229,8 @@ Decisions:
   both the sprite and the collider (larger, to cover the duck).
 - Pipe, each obstacle, and the ducky are **separate sprites** (the combined
   image was a mockup).
+- One **hint** text, as typed in the prefab. Shown when the panel is up,
+  faded after `hintHoldSeconds`. No per-phase messages.
 
 #### Build notes
 
@@ -244,6 +259,60 @@ Decisions:
   into the pipe image, Unity cannot tell them from the background. Separate
   also means the course can be rearranged without redrawing the pipe.
 - The pipe is one tall image (or stacked segments).
+
+#### As built
+
+```
+SinkStage (500, 0)       SinkDuckyStage + AudioSource (2D)   layer SinkStage
+├── StageCamera          z -10, Size 2, target SinkDuckyRT (64x64, Point,
+│   │                    SRGB), culling SinkStage, background alpha 0
+│   ├── Backing          black-filled panel shape, z +10, order -10
+│   └── Frame            panel outline, z +10, order 10, Sprite-Unlit
+├── Anchor               kinematic Rigidbody2D — the string's top
+├── Hook                 Rigidbody2D, DistanceJoint2D, SinkHook,
+│   │                    two BoxCollider2D triggers (bare / with-ducky)
+│   ├── RopeAttach            eye of the bare hook sprite
+│   ├── RopeAttachWithDucky   eye of the hook-with-ducky sprite
+│   └── HookLight        Point Light 2D, copied from the dish stage
+├── Rope                 LineRenderer: Sprites-Default, width 0.0625, order 5
+├── StartPoint / DuckyLevel / FinishLine / LeftLimit / RightLimit
+├── Pipe                 sprite + LeftWall / RightWall (solid BoxCollider2D)
+├── Obstacles            sprites + PolygonCollider2D (solid)
+└── Ducky                sprite + solid BoxCollider2D
+```
+
+Rules the setup depends on — each one cost time:
+
+- **The hook is the only trigger.** Walls, obstacles and the duck are solid.
+  Trigger against trigger reports nothing.
+- **Add a BoxCollider2D after the sprite is assigned**, or it sizes itself to
+  0.0001 and the hook touches nothing.
+- **A camera at the same Z as its sprites draws nothing** — they sit inside
+  the near clip plane. Stage camera at z -10, camera children at local z +10.
+- **The frame lives in the RenderTexture, not the UI.** The dish's "panel"
+  was always `dishbackdrop`, a sprite its camera films; both panel prefabs
+  have the UI panel Image off. The sink's camera moves, so its frame and
+  backing are children of the camera.
+- **Background alpha 0 plus a black-filled backing sprite**, not an opaque
+  background: an opaque one fills the square texture's corners outside the
+  frame's rounded edge.
+- **RenderTexture size, camera Size and the frame must agree.** 64x64 texture
+  at camera Size 2 is exactly the 4x4-unit frame. A mismatched aspect
+  squashes every pixel.
+- **The camera's pixel snap must match texels per unit** — 16 for a 64px
+  texture over 4 units. A finer snap than the texture shimmers.
+- **The camera-to-start offset is measured once, at load.** Measured at the
+  start of a retry, it captured where the last run left the camera.
+- The two hook sprites draw the eye in different places, hence two attach
+  points; the pickup shifts the hook so the new eye lands under the string.
+- At 64px, motion steps a whole art pixel at a time. That is the strict pixel
+  look; a 256 texture with a 64 snap is the smooth alternative.
+
+Tuning that worked: string top acceleration and braking set the swing (it
+is the change in pivot speed, against gravity, that tilts the hook — not the
+speed); the hook's **Gravity Scale** is the knob for snappier steering
+without more swing. `ascentRopeLength` is bounded by the duck: ~2.3 in a
+4-unit window before its feet go behind the frame.
 
 ### Reference minigame: the typewriter
 

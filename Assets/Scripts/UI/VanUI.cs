@@ -19,6 +19,10 @@ public class VanUI : MonoBehaviour
     [Tooltip("Host only; hidden on clients.")]
     [SerializeField] private Button continueButton;
 
+    [Tooltip("Optional. The van camera's pan. Leaving pans it into the dark " +
+             "first, so the driving sound fades out instead of cutting off.")]
+    [SerializeField] private CameraPan cameraPan;
+
     [Tooltip("Shown to clients in place of Continue.")]
     [SerializeField] private string waitingMessage = "Waiting for Mr. Magee...";
 
@@ -36,18 +40,44 @@ public class VanUI : MonoBehaviour
         codeText.text = string.Format(codeFormat, code);
 
         SessionRoster.Changed += RefreshCount;
+        SessionRoster.LeavingVan += OnLeavingVan;
         RefreshCount();
     }
 
     private void OnDestroy()
     {
         SessionRoster.Changed -= RefreshCount;
+        SessionRoster.LeavingVan -= OnLeavingVan;
     }
 
     private void OnContinue()
     {
         continueButton.interactable = false;
-        SessionManager.Instance.LoadHouse();
+        SessionManager.Instance.LeaveVan();
+    }
+
+    /// <summary>
+    /// Every client. The van sinks into the dark; the host loads the house
+    /// once its own screen is black. A client still mid-pan when the house
+    /// arrives simply finishes in the house — it was dark either way.
+    /// </summary>
+    private void OnLeavingVan()
+    {
+        continueButton.interactable = false;
+
+        var nm = NetworkManager.Singleton;
+        bool isServer = nm != null && nm.IsServer;
+
+        if (cameraPan == null)
+        {
+            if (isServer) SessionManager.Instance.LoadHouse();
+            return;
+        }
+
+        cameraPan.PanOut(CameraPan.Direction.Down, () =>
+        {
+            if (isServer) SessionManager.Instance.LoadHouse();
+        });
     }
 
     private void RefreshCount()

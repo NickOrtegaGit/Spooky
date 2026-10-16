@@ -62,6 +62,25 @@ public class Door : Interactable
     [Tooltip("Optional. Left empty, the door snaps open instead of animating.")]
     [SerializeField] private Animator animator;
 
+    [Header("Sound")]
+    [Tooltip("Positional source on the door. Found on this object if left empty. " +
+             "Its Output should be the mixer's SFX group.")]
+    [SerializeField] private AudioSource audioSource;
+
+    [Tooltip("One is picked at random each time the door opens.")]
+    [SerializeField] private AudioClip[] openClips;
+
+    [Tooltip("One is picked at random each time the door shuts.")]
+    [SerializeField] private AudioClip[] closeClips;
+
+    [Tooltip("Played instead of an open clip when a sprinting player bursts " +
+             "the door. Empty: bursts use the open clips.")]
+    [SerializeField] private AudioClip[] burstClips;
+
+    [Tooltip("Random pitch shift either way, so a door used twice in a row " +
+             "does not sound identical. 0.08 is +/- 8%.")]
+    [SerializeField, Range(0f, 0.3f)] private float pitchVariation = 0.08f;
+
     [Header("Sorting")]
     [Tooltip("Flip sorting order with the swing. Off: the SpriteRenderer's " +
              "authored order is left alone.")]
@@ -77,6 +96,11 @@ public class Door : Interactable
     [SerializeField] private bool logSwing = false;
 
     private readonly NetworkVariable<bool> isOpen = new NetworkVariable<bool>(false);
+
+    // Whether the last open was a sprint burst rather than a press. Replicated
+    // alongside isOpen so every client can pick the burst sound — otherwise a
+    // burst and an ordinary open look identical off the host.
+    private readonly NetworkVariable<bool> openedByBurst = new NetworkVariable<bool>(false);
 
     // Which way the leaf swung when it was opened — up for UpDown doors, right
     // for LeftRight ones. Meaningless while closed, but it must persist through
@@ -116,6 +140,7 @@ public class Door : Interactable
         // swing only ever offsets from it.
         if (leafRenderer != null) baseSortingOrder = leafRenderer.sortingOrder;
         if (animator == null) animator = GetComponentInChildren<Animator>();
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
     }
 
     public override void OnNetworkSpawn()
@@ -150,10 +175,12 @@ public class Door : Interactable
 
         // TODO: this should be markedly louder than a normal open once the
         // noise system exists. See Docs/Noise.md.
-        Interact(clientId);
+        Toggle(clientId, burst: true);
     }
 
-    public override void Interact(ulong clientId)
+    public override void Interact(ulong clientId) => Toggle(clientId, burst: false);
+
+    private void Toggle(ulong clientId, bool burst)
     {
         if (!IsServer) return;
         if (Time.time < nextToggleTime) return;
@@ -190,6 +217,7 @@ public class Door : Interactable
         }
 
         swingPositive.Value = swingsPositive;
+        openedByBurst.Value = burst;
         isOpen.Value = true;
     }
 
@@ -317,7 +345,48 @@ public class Door : Interactable
                   $"Animator playing clip '{clipName}' (state hash {info.shortNameHash})", this);
     }
 
-    private void OnOpenChanged(bool previous, bool current) => ApplyState(instant: false);
+    /// <summary>
+    /// Runs on every client when the replicated state flips, so everyone near
+    /// the door hears it — the sound itself is never sent. A door that is
+    /// already open when a client joins arrives through spawn, not here, so
+    /// late joiners do not hear a phantom creak.
+    /// </summary>
+    private void OnOpenChanged(bool previous, bool current)
+    {
+        ApplyState(instant: false);
+        if (previous != current && isActiveAndEnabled) StartCoroutine(PlayStateSoundNextFrame(current));
+    }
+
+    /// <summary>
+    /// Waits a frame before choosing the clip. isOpen and openedByBurst change
+    /// in the same server tick, but nothing guarantees which callback a client
+    /// runs first; by the next frame both have arrived.
+    /// </summary>
+    private System.Collections.IEnumerator PlayStateSoundNextFrame(bool opened)
+    {
+        yield return null;
+
+        if (!opened)
+        {
+            PlaySound(closeClips);
+            yield break;
+        }
+
+        bool burst = openedByBurst.Value && burstClips != null && burstClips.Length > 0;
+        PlaySound(burst ? burstClips : openClips);
+    }
+
+    private void PlaySound(AudioClip[] clips)
+    {
+        if (audioSource == null || clips == null || clips.Length == 0) return;
+
+        AudioClip clip = clips[Random.Range(0, clips.Length)];
+        if (clip == null) return;
+
+        // PlayOneShot honours the source's pitch, so set it per play.
+        audioSource.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
+        audioSource.PlayOneShot(clip);
+    }
     private void OnSwingChanged(bool previous, bool current) => ApplyState(instant: false);
 
     /// <summary>

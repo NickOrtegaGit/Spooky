@@ -53,6 +53,16 @@ public class PlayerAnimator : NetworkBehaviour
         animator.SetBool(IsSprintingHash, IsOwner ? ownerSprinting : isSprinting.Value);
     }
 
+    /// <summary>Whether this player is walking or running, as every client sees it.</summary>
+    public bool IsMoving => isMoving.Value;
+
+    /// <summary>
+    /// Whether the sprint animation is showing on this client — the owner's
+    /// own instant view, everyone else's replicated one. What footsteps and
+    /// anything else matching the animation should read.
+    /// </summary>
+    public bool IsSprinting => IsOwner ? ownerSprinting : isSprinting.Value;
+
     /// <summary>
     /// Owner only. Called from PlayerMovement the moment sprint input changes,
     /// so the local animation does not wait on the server.

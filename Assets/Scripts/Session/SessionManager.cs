@@ -38,6 +38,10 @@ public class SessionManager : MonoBehaviour
     /// <summary>Server only. True from Continue until the session ends; late joins are refused.</summary>
     public bool InHouse { get; private set; }
 
+    // Server only. Between the van's Continue and the house loading, while
+    // every screen pans into the dark. Joins are already closed.
+    private bool leavingVan;
+
     [Tooltip("Prefab with a NetworkObject and SessionRoster. Must be in DefaultNetworkPrefabs.asset.")]
     [SerializeField] private GameObject rosterPrefab;
 
@@ -99,7 +103,7 @@ public class SessionManager : MonoBehaviour
         // The host approves itself through this same callback.
         bool isHost = request.ClientNetworkId == NetworkManager.ServerClientId;
 
-        if (!isHost && InHouse)
+        if (!isHost && (InHouse || leavingVan))
         {
             response.Approved = false;
             response.Reason = "Too late — that job has already started.";
@@ -147,7 +151,26 @@ public class SessionManager : MonoBehaviour
         nm.SceneManager.LoadScene(SceneNames.Van, LoadSceneMode.Single);
     }
 
-    /// <summary>Server only. The van's Continue. Everyone connected goes; nobody else can come.</summary>
+    /// <summary>
+    /// Server only. The van's Continue. Closes joins and tells every client
+    /// to pan into the dark; the van calls LoadHouse once the host's own pan
+    /// is done, so the house appears on black instead of cutting in.
+    /// </summary>
+    public void LeaveVan()
+    {
+        if (!nm.IsServer || InHouse || leavingVan) return;
+
+        if (SessionRoster.Instance == null)
+        {
+            LoadHouse();
+            return;
+        }
+
+        leavingVan = true;
+        SessionRoster.Instance.ServerLeaveVan();
+    }
+
+    /// <summary>Server only. Everyone connected goes; nobody else can come.</summary>
     public void LoadHouse()
     {
         if (!nm.IsServer || InHouse) return;
@@ -180,6 +203,7 @@ public class SessionManager : MonoBehaviour
     private void OnServerStopped(bool wasHost)
     {
         InHouse = false;
+        leavingVan = false;
         payloads.Clear();
         if (nm.SceneManager != null) nm.SceneManager.OnLoadEventCompleted -= OnLoadEventCompleted;
     }

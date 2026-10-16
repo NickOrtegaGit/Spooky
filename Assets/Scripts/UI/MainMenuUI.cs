@@ -40,7 +40,12 @@ public class MainMenuUI : MonoBehaviour
         cancelJoinButton.onClick.AddListener(CloseJoinPanel);
 
         codeInput.onValueChanged.AddListener(OnCodeChanged);
-        codeInput.onSubmit.AddListener(_ => OnConfirmJoin());
+        // Enter does the Join button's job, so it clicks like it.
+        codeInput.onSubmit.AddListener(_ =>
+        {
+            UISounds.Click();
+            OnConfirmJoin();
+        });
 
         joinPanel.SetActive(false);
         ShowMessage(PlayerProfile.TakeMenuMessage());

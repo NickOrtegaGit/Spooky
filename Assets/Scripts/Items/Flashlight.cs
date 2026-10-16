@@ -4,7 +4,8 @@ using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// First real item. Space toggles the beam; the on/off state replicates so
-/// everyone sees it.
+/// everyone sees it — and hears it: the click plays on every client from the
+/// replicated state, never sent as a sound.
 /// </summary>
 public class Flashlight : CarryableItem
 {
@@ -17,6 +18,16 @@ public class Flashlight : CarryableItem
     [SerializeField] private int orderInFrontOfPlayer = 105;
     [SerializeField] private int orderBehindPlayer = 95;
 
+    [Header("Sound")]
+    [Tooltip("Positional source on the flashlight. Output: the mixer's SFX group.")]
+    [SerializeField] private AudioSource audioSource;
+
+    [Tooltip("Played on pickup and on every switch on or off. Several: one is " +
+             "picked at random.")]
+    [SerializeField] private AudioClip[] clickClips;
+
+    [SerializeField, Range(0f, 0.3f)] private float pitchVariation = 0.05f;
+
     private readonly NetworkVariable<bool> isOn = new NetworkVariable<bool>(false);
 
     private FlashlightAim holderAim;
@@ -25,6 +36,7 @@ public class Flashlight : CarryableItem
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
         isOn.OnValueChanged += OnToggled;
         ApplyBeam(isOn.Value);
     }
@@ -168,7 +180,32 @@ public class Flashlight : CarryableItem
         itemSprite.flipX = false;
     }
 
-    private void OnToggled(bool previous, bool current) => ApplyBeam(current);
+    private void OnToggled(bool previous, bool current)
+    {
+        ApplyBeam(current);
+        if (previous != current && isActiveAndEnabled) StartCoroutine(ClickNextFrame());
+    }
+
+    /// <summary>
+    /// Waits a frame before deciding. A pickup and a drop each change both the
+    /// holder and the on state in the same server tick, in no guaranteed
+    /// order on a client; by the next frame both have arrived. Held means a
+    /// pickup or a Space press — click. Not held means it was dropped — the
+    /// light goes off silently.
+    /// </summary>
+    private System.Collections.IEnumerator ClickNextFrame()
+    {
+        yield return null;
+
+        if (!IsHeld) yield break;
+        if (audioSource == null || clickClips == null || clickClips.Length == 0) yield break;
+
+        AudioClip clip = clickClips[Random.Range(0, clickClips.Length)];
+        if (clip == null) yield break;
+
+        audioSource.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
+        audioSource.PlayOneShot(clip);
+    }
 
     private void ApplyBeam(bool on)
     {

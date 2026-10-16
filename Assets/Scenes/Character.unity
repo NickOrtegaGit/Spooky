@@ -420,6 +420,7 @@ MonoBehaviour:
   continueButton: {fileID: 1922603085}
   statusText: {fileID: 604663951}
   cameraPan: {fileID: 1706944263}
+  continueClip: {fileID: 8300000, guid: 32a0b65ff1b2f4f59aaee1abe6166d55, type: 3}
 --- !u!114 &111555828
 MonoBehaviour:
   m_ObjectHideFlags: 0
