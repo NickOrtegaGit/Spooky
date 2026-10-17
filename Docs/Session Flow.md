@@ -68,6 +68,15 @@ message in `PlayerProfile.MenuMessage` for the menu to show.
 
 ## Character
 
+**Opens with Mr. Magee's phone call** (2026-10-17): the camera waits in the
+dark, the phone rings, he asks you to remind him of your name and look, and
+only then does the screen slide in. Continue plays the rest of the call and
+the hang-up before the usual engine-and-pan. See [[Dialogue]].
+
+The character, spotlight and UI live in one `Screen` container that
+CameraPan's **Slide Ui** moves with the world, so the whole screen scrolls in
+and out as one piece (see [[UI]]).
+
 Name field at the top, skin preview (a world sprite in the spotlight) in the middle with arrows either side,
 Continue in the bottom right. Visual reference: a single warm spotlight cone
 on the character against black, pixel arrows.

@@ -50,6 +50,10 @@ public class CharacterSelectUI : MonoBehaviour
              "rises into the dark. Survives the scene change.")]
     [SerializeField] private AudioClip continueClip;
 
+    [Tooltip("Optional. Mr. Magee's phone call. When set, it decides when the " +
+             "screen appears and plays its outro before Continue connects.")]
+    [SerializeField] private CharacterIntroDirector introDirector;
+
     private int skinIndex;
     private bool busy;
 
@@ -78,18 +82,26 @@ public class CharacterSelectUI : MonoBehaviour
 
         skinIndex = catalog != null ? catalog.Wrap(PlayerProfile.SkinIndex) : 0;
 
-        // A returning player's saved name is already there; a new one starts typing.
-        if (string.IsNullOrEmpty(nameInput.text)) nameInput.ActivateInputField();
+        // With a phone call first, focusing now would make every E pressed to
+        // advance the dialogue type into the name. The call focuses it later.
+        if (introDirector == null) OnRevealed();
 
         SetStatus(string.Empty);
         RefreshSkin();
         RefreshInteractable();
     }
 
+    /// <summary>The screen is in view and the player may start. A returning player's saved name is already there; a new one starts typing.</summary>
+    public void OnRevealed()
+    {
+        if (string.IsNullOrEmpty(nameInput.text)) nameInput.ActivateInputField();
+    }
+
     private void Update()
     {
         if (busy) return;
-        if (cameraPan != null && cameraPan.IsPanning) return;
+        if (cameraPan != null && (cameraPan.IsPanning || cameraPan.IsWaitingForCue)) return;
+        if (introDirector != null && introDirector.BlocksInput) return;
 
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
@@ -171,6 +183,16 @@ public class CharacterSelectUI : MonoBehaviour
         // Sent with the connection request; the host's own goes through the
         // same approval, so both paths are seated the same way.
         NetworkManager.Singleton.NetworkConfig.ConnectionData = ConnectionPayload.Encode(name, skinIndex);
+
+        // The rest of the phone call, then on with the drive. Skipped on a
+        // retry after a failed connection — he has already hung up.
+        if (introDirector != null && !introDirector.OutroDone)
+        {
+            bool callOver = false;
+            introDirector.PlayOutro(() => callOver = true);
+            while (this != null && !callOver) await Awaitable.NextFrameAsync();
+            if (this == null) return;
+        }
 
         bool hosting = PlayerProfile.PendingIntent == PlayerProfile.Intent.Host;
         SetStatus(hosting ? "Starting the van..." : "Catching up to the van...");

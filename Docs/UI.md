@@ -14,8 +14,11 @@ Render Camera = the scene's Main Camera, **Plane Distance 5, Order 100**.
 - A Camera-mode canvas is attached to the screen, so it **cannot scroll with
   the world** during a pan — CameraPan hides it and fades it in once the
   camera arrives. To have UI descend with the scene instead, it would need
-  World Space (scale 0.0625 = 1 canvas unit per art pixel). Undecided for
-  the character screen (2026-10-17).
+  World Space (scale 0.0625 = 1 canvas unit per art pixel) — or, simpler,
+  CameraPan's **Slide Ui**: a full-screen child of the canvas that it keeps
+  at the same on-screen offset as the world, so the UI scrolls in and out
+  with the scene instead of fading. **The character screen uses this**
+  (2026-10-17): its UI arrives with the character after Mr. Magee's intro.
 - Minigame panels stay Overlay: they need to read cleanly over the house.
 - Tube curvature bends the picture, not click positions — fine near the
   centre, a few pixels off near corners. Keep buttons central or hit areas

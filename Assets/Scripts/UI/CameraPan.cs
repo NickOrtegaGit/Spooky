@@ -33,14 +33,29 @@ public class CameraPan : MonoBehaviour
     [SerializeField] private bool snapToPixels = true;
     [SerializeField] private float pixelsPerUnit = 16f;
 
+    [Header("Cued entry")]
+    [Tooltip("None: enter as the previous scene asked, as soon as this one " +
+             "loads. Otherwise: start in the dark on this side and wait — " +
+             "something calls PlayEntry when the scene is ready to be seen.")]
+    [SerializeField] private ScreenTransition.Entry cuedEntry = ScreenTransition.Entry.None;
+
     [Header("UI")]
     [Tooltip("Optional. The screen's overlay UI, faded out while the camera " +
              "moves — an overlay does not travel with the camera.")]
     [SerializeField] private CanvasGroup ui;
     [SerializeField] private float uiFadeDuration = 0.4f;
 
+    [Tooltip("Optional. Slide this UI with the world instead of fading it: it " +
+             "moves exactly as the scene does, so it scrolls in as if it were " +
+             "part of the scene. A child of the canvas holding all its UI " +
+             "(stretched to fill), not the canvas itself.")]
+    [SerializeField] private RectTransform slideUi;
+
     private Vector3 rest;
     private Coroutine running;
+    private Camera cam;
+    private Canvas slideCanvas;
+    private Vector2 slideRest;
 
     public bool IsPanning => running != null;
 
@@ -53,19 +68,50 @@ public class CameraPan : MonoBehaviour
         ? Mathf.Clamp01(Mathf.Abs(transform.position.y - rest.y) / distance)
         : 0f;
 
+    /// <summary>True while a cued entry is parked in the dark, waiting for PlayEntry.</summary>
+    public bool IsWaitingForCue { get; private set; }
+
     private void Awake()
     {
         rest = transform.position;
+        cam = GetComponent<Camera>();
 
+        if (slideUi != null)
+        {
+            slideRest = slideUi.anchoredPosition;
+            slideCanvas = slideUi.GetComponentInParent<Canvas>();
+        }
+
+        // Always consumed, so a cued scene does not leave the note for the next.
         ScreenTransition.Entry entry = ScreenTransition.Take();
+
+        if (cuedEntry != ScreenTransition.Entry.None)
+        {
+            ParkInDark(cuedEntry);
+            IsWaitingForCue = true;
+            return;
+        }
+
         if (entry == ScreenTransition.Entry.None) return;
 
-        // Hide the UI and start in the dark before the first frame draws.
+        ParkInDark(entry);
+        running = StartCoroutine(PanInRoutine());
+    }
+
+    /// <summary>Releases a cued entry: pans from the dark into the scene.</summary>
+    public void PlayEntry()
+    {
+        if (!IsWaitingForCue) return;
+        IsWaitingForCue = false;
+        PanIn();
+    }
+
+    /// <summary>Hide the UI and start in the dark before the first frame draws.</summary>
+    private void ParkInDark(ScreenTransition.Entry entry)
+    {
         float side = entry == ScreenTransition.Entry.FromAbove ? 1f : -1f;
         transform.position = rest + Vector3.up * (distance * side);
         SetUi(0f, false);
-
-        running = StartCoroutine(PanInRoutine());
     }
 
     /// <summary>Pans into the dark, then calls onDark with the screen fully black.</summary>
@@ -125,9 +171,31 @@ public class CameraPan : MonoBehaviour
         transform.position = position;
     }
 
+    /// <summary>
+    /// Keeps sliding UI at the same on-screen offset as the world: the
+    /// camera's distance from rest, converted from world units to canvas
+    /// units. Far out in the dark that puts it well off screen.
+    /// </summary>
+    private void LateUpdate()
+    {
+        if (slideUi == null || cam == null || slideCanvas == null) return;
+
+        float scaleFactor = slideCanvas.rootCanvas.scaleFactor > 0f ? slideCanvas.rootCanvas.scaleFactor : 1f;
+        float canvasUnitsPerWorldUnit = Screen.height / (2f * cam.orthographicSize) / scaleFactor;
+
+        slideUi.anchoredPosition = slideRest + Vector2.up * ((rest.y - transform.position.y) * canvasUnitsPerWorldUnit);
+    }
+
     private IEnumerator FadeUi(float target)
     {
         if (ui == null) yield break;
+
+        // Sliding UI arrives by moving, not by fading.
+        if (slideUi != null)
+        {
+            ui.alpha = 1f;
+            yield break;
+        }
 
         float start = ui.alpha;
         for (float t = 0f; t < uiFadeDuration; t += Time.deltaTime)
@@ -143,7 +211,7 @@ public class CameraPan : MonoBehaviour
     {
         if (ui == null) return;
 
-        ui.alpha = alpha;
+        ui.alpha = slideUi != null ? 1f : alpha;
         ui.interactable = interactable;
         ui.blocksRaycasts = interactable;
     }

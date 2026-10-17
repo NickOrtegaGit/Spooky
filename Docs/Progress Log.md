@@ -1,6 +1,6 @@
 # Progress Log
 
-Newest first.
+Oldest first — the newest entries are at the bottom, just above `## Next`.
 
 ## 2026-09-11 — v1 networking foundation working
 
@@ -664,6 +664,44 @@ whether the look stays.
 
 - Character screen UI fades in after the pan while the character slides in.
   World Space would let it descend with the scene; not yet decided.
+
+## 2026-10-17 (later) — dialogue, and Mr. Magee's phone call
+
+**Working.** The first story beat. See [[Dialogue]].
+
+- **A reusable dialogue system.** `DialogueSpeaker` (asset per character:
+  name, portrait, optional talking frame, optional voice blip),
+  `DialogueSequence` (asset per conversation, lines written in the
+  Inspector), `DialogueBox` (types text out with pauses at punctuation; E
+  finishes a line, then advances). Local only for now; sequences are assets
+  so a future scripted multiplayer message can be sent as an index.
+- **Mr. Magee calls on the character screen**, giving the name and skin
+  fields an in-world reason. `CharacterIntroDirector`:
+  dark → ring × Ring Count → pick-up → intro lines → the screen slides in →
+  customize → Continue → outro lines → hang-up → engine → van as before.
+  Esc and the A/D keys are blocked while he talks, and the name field is not
+  focused until the screen appears (E would type into it).
+- **`CameraPan` cued entry** — a camera can wait in the dark until something
+  calls `PlayEntry`, instead of panning in on load.
+- **`CameraPan` Slide Ui** — UI that scrolls with the world instead of
+  fading. On the character screen the character sprite went inside the same
+  `Screen` container as the UI, so the whole screen moves as one piece.
+- Ring Seconds became **Ring Count** (and Ring Gap); a **Pickup** sound after
+  the last ring.
+
+### Problems hit, and fixes
+
+- **Name box flickered with the portrait.** The speaker asset had
+  `name_box` in Portrait and the face in Portrait Talking, so the mouth flap
+  alternated between them. Face in Portrait; the name box is layout, not a
+  speaker field.
+- **The character slid out of step with the UI.** A World Space canvas
+  already moves with the world; moving it again doubled its speed. Resolved
+  by putting the character inside the sliding `Screen` container.
+- **UI visible during the intro** — Camera Pan's Ui slot was empty.
+- **"Compile errors" that were not.** Unity had not recompiled since the
+  last edit; the scripts compiled cleanly with Unity's own compiler. A
+  refresh cleared it. Check the Console's first red line before assuming.
 
 ## Next
 

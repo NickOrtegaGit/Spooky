@@ -8,6 +8,7 @@ Tone: scary but silly, not grim.
 
 ## Start here
 
+- [[Handoff]] — **read first in a new session**: where things stand, what to watch for
 - [[Scope Plan]] — what ships in which version
 - [[Architecture]] — decisions already made, and why
 - [[Tech Stack]] — versions and tools
@@ -21,6 +22,7 @@ Tone: scary but silly, not grim.
 
 - [[Session Flow]] — menu, character select, the van lobby
 - [[UI]] — canvases, pixel-true sizing, buttons, the cursor
+- [[Dialogue]] — the dialogue box, Mr. Magee's phone call
 - [[Networking]]
 - [[Player]]
 - [[Monster AI]]

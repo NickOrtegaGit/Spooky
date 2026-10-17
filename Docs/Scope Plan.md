@@ -17,8 +17,10 @@ Status: see [[Progress Log]]
 (2026-09-13).** Host gets a join code, clients connect with it, no port
 forwarding. See [[Networking]].
 
-Remaining: Lobby (installed, unused) and a real menu to replace the throwaway
-OnGUI HUD.
+Menu and lobby **done** (2026-09-26 onward): MainMenu → Character → Van →
+House, with replicated van seats. See [[Session Flow]]. The Unity **Lobby
+service** is not needed — players join by code and NGO replicates the seats;
+it only matters if public matchmaking is ever wanted.
 
 Only affects *how players connect*, not how gameplay runs once connected —
 which is why it is safe to defer. See [[Architecture]].
