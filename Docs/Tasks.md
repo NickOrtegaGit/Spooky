@@ -157,6 +157,10 @@ Gotchas, all of which cost time:
   64x64 Point, the backdrop's real resolution.) For crisp pixels the RawImage
   must be an **integer multiple** of the stage
   art: 64px art → 512 (8x). Anything else resamples unevenly.
+- **Each plate sorts one order above the last** (2026-10-16). Plates on one
+  shared order overlap in an arbitrary order, so a landing plate could draw
+  behind the one under it. Anything meant to draw over the plates needs an
+  order well above the top of a full stack (~prefab order + 7).
 - Unity's `Light` and `Light 2D` are different components — the 3D one does
   nothing to sprites. Already in [[Progress Log]]; hit again anyway.
 

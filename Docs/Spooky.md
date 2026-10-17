@@ -20,6 +20,7 @@ Tone: scary but silly, not grim.
 ## Systems
 
 - [[Session Flow]] — menu, character select, the van lobby
+- [[UI]] — canvases, pixel-true sizing, buttons, the cursor
 - [[Networking]]
 - [[Player]]
 - [[Monster AI]]

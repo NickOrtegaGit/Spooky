@@ -588,12 +588,91 @@ flashlight click.
   belongs to the UI group, the engine to SFX. `PersistentSfx` sits on its own
   child object.
 
+## 2026-10-16 (night) — dark vision, and stacked plates
+
+**Verified working.**
+
+- **Darkness by distance.** Flat 2D darkness was either pitch black or
+  showed everything. Now three layers: the Global Light near 0 (far away is
+  black), a large, very dim, cold-blue **`DarkVision`** light around the
+  player (eyes adjusted to the dark), and the existing warm bubble (real
+  light). Details and the reasoning in [[Shaders]].
+  - `DarkVision` is **owner only** — it is how well you see, not light, so
+    a teammate's copy has it off; otherwise their eyesight would light the
+    room on your screen. Switched on in `OnNetworkSpawn` from `IsOwner`,
+    and off in Awake so a remote copy never flashes it at spawn.
+  - **A separate light from the bubble**, not a tweak of it: different
+    audience, different flashlight rule (the flashlight suppresses the bubble
+    and **keeps** the dim zone, decided 2026-10-16), and a bright core plus a
+    long faint tail needs two stacked lights.
+  - Room occlusion stops its large radius leaking through walls. Its outer
+    radius is effectively how much warning the monster gives.
+- **Dish stack plates sort by stack order.** Plates sharing one sorting
+  order drew in whatever order Unity picked, so a landing plate could appear
+  behind the one beneath it. Each spawned plate now takes one order above
+  the last, counted fresh each attempt from the prefab's own order.
+
+### Notes
+
+- With the global light at ~0, the minigame stages are lit only by their own
+  lights — raise those, not the global light, if a stage goes too dark.
+- A lower gizmo on the player was the Voice AudioSource's speaker icon, not
+  a misplaced light; both lights sit at (0, 1).
+
+## 2026-10-16 (late) — CRT television look
+
+An old-TV layer under the VHS effect, after *Faith: The Unholy Trinity*:
+scanlines, phosphor glow (bright colors bleed sideways into dark), and tube
+curvature. Always on — the VHS tape still reacts to gameplay through
+`_Strength`; the television it plays on does not. Scanline rows are whole
+screen pixels tall so every line is the same thickness. See [[Shaders]].
+
+**Reversible by design:** untick **CRT Enabled** on the VHS material and the
+shader behaves exactly as it did before. Kept as a toggle while deciding
+whether the look stays.
+
+## 2026-10-17 — title card, custom buttons, a cursor on the TV
+
+**Working.** Everything below is written up in the new [[UI]] page.
+
+- **Title intro.** The menu opens on empty sky; the Oddjob Inc. title fades
+  in, then Host and Join. The title is a world sprite in the sky, so it gets
+  the CRT look and sinks with the sky on the pan down. `MainMenuIntro`.
+- **Menu UI under the effect.** The MainMenu, Character and Van canvases
+  moved from Overlay to Screen Space - Camera, so buttons get the VHS / CRT
+  treatment.
+- **Software cursor.** A custom sprite drawn in game so the effect covers it;
+  hidden while play locks the cursor. `SoftwareCursor` on the persistent
+  object.
+- **Custom button art** — normal, highlight and click animation on Host,
+  Join and the character arrows, via Animation transitions. Buttons sized at
+  3× their art (288 × 144 for a 96 × 48 sprite).
+
+### Problems hit, and fixes
+
+- **Buttons drew over the cursor** on the Character and Van screens: those
+  canvases were still Overlay, which draws over everything the camera
+  renders — the cursor included — regardless of sorting order.
+- Aseprite-imported clips do nothing on a UI button (they animate a
+  SpriteRenderer; buttons are Images). Clips built by dragging sprites in.
+- A clicked button stays "Selected" and keeps its highlight unless
+  Navigation is None.
+- Hardware cursors can never get the VHS effect — the OS draws them over the
+  finished frame. Hence a software one.
+
+### Open
+
+- Character screen UI fades in after the pan while the character slides in.
+  World Space would let it descend with the scene; not yet decided.
+
 ## Next
 
 - [ ] **Noise system** — the monster cannot hear, so tasks are not yet
       dangerous. [[Noise]] has the design; [[Monster AI]] needs an investigate
       state. Probably the highest-value thing left.
 - [ ] More sounds — sink clang, dishes ([[Audio]]); confirm UI and flashlight clicks
+- [ ] Dark vision that adjusts — grows the longer you stay in the dark, shrinks
+      after bright light ([[Shaders]]). Optional.
 - [ ] Owl hoots as random one-shots if the ambience loop's owls repeat noticeably
 - [ ] Sink ducky: assign a **clang** clip, and make it a noise event once
       [[Noise]] exists. Course difficulty is being tuned by hand.

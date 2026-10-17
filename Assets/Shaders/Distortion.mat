@@ -12,7 +12,8 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
-  m_InvalidKeywords: []
+  m_InvalidKeywords:
+  - _CRTENABLED_ON
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -45,6 +46,12 @@ Material:
     - _BandOffset: 0.02
     - _BandSize: 0.08
     - _BandSpeed: 0.35
+    - _CrtArtRows: 320
+    - _CrtBrightness: 1.25
+    - _CrtCurvature: 0.08
+    - _CrtEnabled: 1
+    - _CrtGlow: 0.35
+    - _CrtScanlines: 0.5
     - _Desaturation: 0.3
     - _EnableExternalAlpha: 0
     - _NoiseStrength: 0.12

@@ -42,7 +42,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _EnableExternalAlpha: 0
-    - _FadeAlpha: 0.9998176
+    - _FadeAlpha: 0.9978557
     - _StencilRef: 1
     - _ZWrite: 0
     m_Colors:

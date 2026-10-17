@@ -20,10 +20,38 @@ proximity, plus being caught, plus being in a task panel, eased together.
 Entirely local: each client computes its own dread from the monster's
 replicated position, and nothing crosses the wire.
 
-The controller lives on the persistent NetworkManager object in MainMenu, so
-the effect runs in every scene — just the baseline in the menus and van,
-where there is no player or monster to react to. Keep exactly one; two would
-fight over the same material each frame.
+As built, **each scene has its own `VhsController` object** (MainMenu,
+Character, Van, SampleScene) rather than one persistent one — equivalent,
+since only one exists at a time. Never two in one scene: they would fight
+over the same material each frame.
+
+**CRT layer (2026-10-16).** Under the VHS effect, the same shader draws an
+old television that does **not** follow `_Strength`: scanlines, phosphor glow
+(bright colors bleed sideways into dark, as in *Faith*), and tube curvature.
+The tape reacts to gameplay; the TV it plays on is always on. Scanline rows
+are a **whole number of screen pixels** tall, about one per art row
+(`_CrtArtRows` = 320, the art height at camera Size 10) — fractional rows beat
+against the pixel grid and come out uneven, the same problem as non-integer
+pixel-art scaling. Overlay UI draws after the pass and is untouched; a canvas
+on Screen Space - Camera would be included.
+
+**Getting UI under the effect.** A Screen Space - **Overlay** canvas draws
+after the camera, past the VHS pass. A Screen Space - **Camera** canvas
+(Render Camera = Main Camera, Plane Distance 5, Order 100) is rendered by the
+camera and gets the effect — done for the main menu's buttons. The tube's
+curvature bends the picture but not click positions; negligible near the
+centre, visible near corners.
+
+**The cursor** is a sprite drawn in game (`SoftwareCursor`, on the persistent
+object, with its own Screen Space - Camera canvas re-attached to each scene's
+main camera) so it gets the effect too. A hardware cursor is drawn by the OS
+on top of the finished frame and never can. It hides while play locks the
+cursor, and is sized in whole screen pixels per art pixel.
+
+**To switch back to the pre-CRT look:** untick **CRT Enabled** on the VHS
+material. With it off the shader is exactly what it was before 2026-10-16 —
+the CRT code is skipped entirely. The code itself is also in git history,
+from the commit before the CRT layer was added.
 
 Tunables sit in two places on purpose: the **material** holds the authoring
 knobs (how deep the wobble, how tall the band), and the **controller** holds
@@ -88,9 +116,31 @@ Already available; this is why URP was chosen over built-in. See
 [[Art Pipeline]].
 
 - **Global Light 2D** — already in the scene. Drop its intensity and the
-  room goes dark. Do this first; it costs nothing.
+  room goes dark. Do this first; it costs nothing. (Was 0.08; going to ~0
+  with the dark-vision layer below.)
 - **Spot Light 2D** parented to the player — a flashlight cone.
 - **Point Light 2D** on lamps, candles, task objects.
+
+#### The darkness: three layers (2026-10-16, built and verified)
+
+Flat 2D darkness is a dilemma: pitch black shows nothing, and any ambient
+light shows everything. The answer is darkness by **distance**:
+
+| Layer | Light | Who sees it | Flashlight |
+|---|---|---|---|
+| Far away | Global Light 2D near **0** | — | — |
+| Eyes adjusted | `DarkVision`: large, very dim, cold blue Point Light | **owner only** | kept |
+| Real light | warm bubble, `PlayerLightControl` | everyone | suppressed |
+
+The dim layer is how well *you* see, not light, so only the owner's copy has
+it on — otherwise a teammate's eyesight lights the room on your screen. It
+must be a separate light from the bubble: different audience, different
+flashlight rule, and a bright core plus a long faint tail needs two lights
+stacked. Room occlusion stops its large radius leaking through walls.
+Warm means lit; blue means barely seeing.
+
+Possible later: eyes that adjust — the dim zone grows the longer you stay in
+the dark and shrinks after bright light.
 
 ### 2. Vision / fog-of-war mask
 

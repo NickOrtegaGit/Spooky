@@ -82,6 +82,12 @@ public class DishStackMinigame : PanelMinigame
     private Rigidbody2D sliding;
     private Rigidbody2D basePlate;
     private float slideDirection = 1f;
+
+    // Each plate draws one sorting order above the last, so a plate landing on
+    // another is never drawn behind it. Equal orders leave the overlap to
+    // chance.
+    private int baseSortingOrder;
+    private int nextSortingOrder;
     private float slideOriginX;
     private bool acceptingInput;
     private bool finished;
@@ -114,6 +120,11 @@ public class DishStackMinigame : PanelMinigame
         if (spawnPoint != null) slideOriginX = spawnPoint.position.x;
 
         if (table != null) table.PlateHitTable += OnPlateHitTable;
+
+        // Whatever the prefab was authored with is the bottom of the stack.
+        var prefabRenderer = platePrefab != null ? platePrefab.GetComponentInChildren<SpriteRenderer>() : null;
+        baseSortingOrder = prefabRenderer != null ? prefabRenderer.sortingOrder : 0;
+        nextSortingOrder = baseSortingOrder;
 
         if (spawnBasePlate) SpawnBasePlate();
 
@@ -161,6 +172,7 @@ public class DishStackMinigame : PanelMinigame
         Vector3 position = spawnPoint.position + (Vector3)basePlateOffset;
         basePlate = Instantiate(platePrefab, position, Quaternion.identity, stageRoot);
         basePlate.bodyType = RigidbodyType2D.Static;
+        StackSortingOrder(basePlate);
     }
 
     protected override void OnEnd()
@@ -240,6 +252,7 @@ public class DishStackMinigame : PanelMinigame
         var position = new Vector3(slideOriginX, y, spawnPoint.position.z);
 
         sliding = Instantiate(platePrefab, position, Quaternion.identity, stageRoot);
+        StackSortingOrder(sliding);
 
         // Kinematic while sliding: it is being driven by hand, not by physics.
         sliding.bodyType = RigidbodyType2D.Kinematic;
@@ -247,6 +260,17 @@ public class DishStackMinigame : PanelMinigame
 
         slideDirection = 1f;
         acceptingInput = true;
+    }
+
+    /// <summary>Puts a new plate one sorting order above every plate before it.</summary>
+    private void StackSortingOrder(Rigidbody2D plate)
+    {
+        foreach (SpriteRenderer renderer in plate.GetComponentsInChildren<SpriteRenderer>())
+        {
+            renderer.sortingOrder = nextSortingOrder;
+        }
+
+        nextSortingOrder++;
     }
 
     private void DropCurrentPlate()

@@ -52,6 +52,8 @@ NetworkManager object: baseline in menus, gameplay-driven in the house.
 
 ## MainMenu
 
+Opens on empty sky, then the title and the buttons fade in — see [[UI]].
+
 Two buttons: **Host** and **Join**. No single/multiplayer split — playing solo
 is hosting and pressing Continue at 1/4. (That still goes through Relay, so it
 needs internet. Offline play can be added later without touching the rest.)
