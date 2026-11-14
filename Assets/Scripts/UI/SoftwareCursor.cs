@@ -156,6 +156,7 @@ public class SoftwareCursor : MonoBehaviour
     private void OnApplicationFocus(bool focused)
     {
         // Leaving the window: let the operating system have its cursor back.
-        if (!focused) Cursor.visible = true;
+        // Coming back: hide it now, not a frame later.
+        Cursor.visible = !focused;
     }
 }

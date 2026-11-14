@@ -89,7 +89,11 @@ public class CursorControl : MonoBehaviour
     private void Unlock()
     {
         Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+
+        // With the software cursor drawing the pointer, the system one stays
+        // off. Turning it on here showed it for a frame on every scene load,
+        // until SoftwareCursor's LateUpdate hid it again.
+        Cursor.visible = SoftwareCursor.Instance == null;
     }
 
     private void OnDisable() => Unlock();

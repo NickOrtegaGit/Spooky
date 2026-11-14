@@ -9,7 +9,7 @@ using UnityEngine;
 ///   -> ringtone -> intro lines ("remind me your name...")
 ///   -> box closes, the camera pans the character screen into view
 ///   ... the player picks a name and a look ...
-///   -> Continue -> outro lines -> hang-up -> box closes
+///   -> Continue -> screen fades out -> outro lines -> hang-up -> box closes
 ///   -> CharacterSelectUI carries on as before: engine, pan, connect.
 ///
 /// It gives the name and skin an in-world reason: the boss needs them.
@@ -56,6 +56,13 @@ public class CharacterIntroDirector : MonoBehaviour
     [Header("Scene")]
     [SerializeField] private CameraPan cameraPan;
     [SerializeField] private CharacterSelectUI characterSelect;
+
+    [Tooltip("Optional. Faded out on Continue, before the outro, so the screen " +
+             "is not just sitting there while he talks. Its own CanvasGroup on " +
+             "the slid UI (Screen), not the Canvas one — CameraPan resets that " +
+             "one's alpha whenever it pans.")]
+    [SerializeField] private CanvasGroup screen;
+    [SerializeField, Min(0f)] private float screenFadeSeconds = 0.4f;
 
     [Tooltip("Seconds of darkness after the scene loads, before the phone rings.")]
     [SerializeField] private float startDelay = 0.6f;
@@ -127,6 +134,8 @@ public class CharacterIntroDirector : MonoBehaviour
     {
         phase = Phase.Outro;
 
+        yield return FadeScreen(0f);
+
         if (dialogue != null && outro != null) yield return dialogue.Play(outro);
 
         PlayClip(hangup);
@@ -135,6 +144,30 @@ public class CharacterIntroDirector : MonoBehaviour
 
         phase = Phase.Done;
         onDone?.Invoke();
+    }
+
+    /// <summary>Brings the screen back — for a failed connection, which pans back down to it.</summary>
+    public void ShowScreen()
+    {
+        if (screen == null) return;
+        screen.alpha = 1f;
+        screen.blocksRaycasts = true;
+    }
+
+    private IEnumerator FadeScreen(float target)
+    {
+        if (screen == null) yield break;
+
+        screen.blocksRaycasts = false;
+
+        float start = screen.alpha;
+        for (float t = 0f; t < screenFadeSeconds; t += Time.deltaTime)
+        {
+            screen.alpha = Mathf.Lerp(start, target, t / screenFadeSeconds);
+            yield return null;
+        }
+
+        screen.alpha = target;
     }
 
     private void PlayClip(AudioClip clip)

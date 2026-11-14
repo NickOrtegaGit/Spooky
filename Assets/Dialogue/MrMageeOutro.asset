@@ -14,6 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
   lines:
   - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
-    text: ok thanks for letting me know!
+    text: oh yeah yeah, of course!
   - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
-    text: arigato gusayamas bakachan
+    text: i knew that was my favorite employee!
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: well, i already made the trip here so hop in.
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: ...
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: yes i am aware i live across the street...
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: come on, i don't pay you minimum wage for nothing!

@@ -532,6 +532,7 @@ GameObject:
   - component: {fileID: 381107741}
   - component: {fileID: 381107740}
   - component: {fileID: 381107742}
+  - component: {fileID: 381107743}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -843,6 +844,18 @@ MonoBehaviour:
   artRows: 320
   planeDistance: 1
   sortingOrder: 1000
+--- !u!114 &381107743
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 381107729}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89c53684ff333498aaba732c28511206, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DevSkip
 --- !u!1 &637689986
 GameObject:
   m_ObjectHideFlags: 0
@@ -1146,7 +1159,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &794797542
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2120,7 +2133,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1253232194
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2853,8 +2866,10 @@ MonoBehaviour:
     m_RotationOrder: 4
   snapToPixels: 1
   pixelsPerUnit: 16
+  cuedEntry: 0
   ui: {fileID: 934023950}
   uiFadeDuration: 0.4
+  slideUi: {fileID: 0}
 --- !u!1 &1370330235
 GameObject:
   m_ObjectHideFlags: 0

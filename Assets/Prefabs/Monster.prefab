@@ -16,6 +16,9 @@ GameObject:
   - component: {fileID: 9030997402198048239}
   - component: {fileID: 7325126795925369150}
   - component: {fileID: 4464513767646191329}
+  - component: {fileID: 6794998104211267190}
+  - component: {fileID: 6778723552912994458}
+  - component: {fileID: 5646797974542079225}
   m_Layer: 0
   m_Name: Monster
   m_TagString: Untagged
@@ -87,7 +90,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 101
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 6618150662912633760, guid: 5864e1dde9b754038a99dd5c752c1869, type: 3}
+  m_Sprite: {fileID: -8248435994727760829, guid: b8aab2108792d465db88ea2ec73a8b92, type: 3}
   m_Color: {r: 0.9245283, g: 0.16135636, b: 0.16135636, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -162,7 +165,7 @@ BoxCollider2D:
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 1.0625, y: 3}
+    oldSize: {x: 1.9375, y: 3}
     newSize: {x: 1.0625, y: 3}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
@@ -211,13 +214,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAI
   ShowTopMostFoldoutHeaderGroup: 1
   patrolSpeed: 2
-  chaseSpeed: 3.5
+  chaseSpeed: 4
   waypointTolerance: 0.2
-  detectionRadius: 2
-  loseInterestRadius: 4
+  detectionRadius: 2.5
+  loseInterestRadius: 8
   sightBlockers:
     serializedVersion: 2
     m_Bits: 64
+  alertDuration: 2.4
 --- !u!114 &7325126795925369150
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -277,3 +281,76 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
+--- !u!95 &6794998104211267190
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7187379068760435509}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 22100000, guid: 9e2f484d3990c42a3842f34143e1e431, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &6778723552912994458
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7187379068760435509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80ab631809b874fcb890d6e57788a2da, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterAnimator
+  ShowTopMostFoldoutHeaderGroup: 1
+  movingThreshold: 0.05
+  turnBias: 1.2
+--- !u!58 &5646797974542079225
+CircleCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7187379068760435509}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 1
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: -0.25}
+  m_Radius: 1

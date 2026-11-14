@@ -1,0 +1,98 @@
+using Unity.Netcode;
+using UnityEngine;
+
+/// <summary>
+/// Drives the monster's Animator from the server's simulation, so every
+/// client sees it walk on patrol and run when it locks on.
+///
+/// Uses the player's parameter names (MoveX, MoveY, IsMoving, IsSprinting),
+/// plus IsAlerted for the moment between spotting a player and chasing.
+/// The monster's controller is a copy of the player's with an Alert state
+/// added; the override controller swaps the monster's clips into the rest.
+/// </summary>
+[RequireComponent(typeof(Animator))]
+public class MonsterAnimator : NetworkBehaviour
+{
+    private static readonly int MoveXHash = Animator.StringToHash("MoveX");
+    private static readonly int MoveYHash = Animator.StringToHash("MoveY");
+    private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
+    private static readonly int IsSprintingHash = Animator.StringToHash("IsSprinting");
+    private static readonly int IsAlertedHash = Animator.StringToHash("IsAlerted");
+
+    [SerializeField] private float movingThreshold = 0.05f;
+
+    [Tooltip("How much the new axis must beat the current one before the " +
+             "facing flips. Stops flicker between two directions when moving " +
+             "close to diagonally.")]
+    [SerializeField, Range(1f, 2f)] private float turnBias = 1.2f;
+
+    // Server writes, everyone reads. Facing holds the last direction moved,
+    // so it keeps facing that way when it stops.
+    private readonly NetworkVariable<Vector2> facing =
+        new NetworkVariable<Vector2>(Vector2.down);
+    private readonly NetworkVariable<bool> isMoving =
+        new NetworkVariable<bool>(false);
+
+    private Animator animator;
+    private Rigidbody2D rb;
+    private MonsterAI ai;
+
+    private void Awake()
+    {
+        animator = GetComponent<Animator>();
+        rb = GetComponent<Rigidbody2D>();
+        ai = GetComponent<MonsterAI>();
+    }
+
+    private void Update()
+    {
+        animator.SetFloat(MoveXHash, facing.Value.x);
+        animator.SetFloat(MoveYHash, facing.Value.y);
+        animator.SetBool(IsMovingHash, isMoving.Value);
+
+        // Running is chasing, and the alert comes before it. The AI state
+        // already replicates, so nothing extra crosses the wire for either.
+        MonsterAI.State state = ai != null ? ai.CurrentState : MonsterAI.State.Patrol;
+        animator.SetBool(IsSprintingHash, state == MonsterAI.State.Chase);
+        animator.SetBool(IsAlertedHash, state == MonsterAI.State.Alert);
+    }
+
+    private void FixedUpdate()
+    {
+        if (!IsServer) return;
+
+        Vector2 velocity = rb.linearVelocity;
+        bool moving = velocity.sqrMagnitude > movingThreshold * movingThreshold;
+
+        isMoving.Value = moving;
+
+        // Standing still while alerted, so it turns to face who it spotted.
+        if (ai != null && ai.CurrentState == MonsterAI.State.Alert && ai.ServerTarget != null)
+        {
+            Vector2 toTarget = (Vector2)ai.ServerTarget.position - rb.position;
+            if (toTarget != Vector2.zero) facing.Value = SnapToFourWays(toTarget, facing.Value);
+        }
+        else if (moving)
+        {
+            facing.Value = SnapToFourWays(velocity, facing.Value);
+        }
+    }
+
+    /// <summary>
+    /// The four-way direction of the velocity. The current facing is kept
+    /// unless the other axis clearly wins, so a diagonal path does not
+    /// alternate sprites every step.
+    /// </summary>
+    private Vector2 SnapToFourWays(Vector2 velocity, Vector2 current)
+    {
+        float x = Mathf.Abs(velocity.x);
+        float y = Mathf.Abs(velocity.y);
+
+        bool facingHorizontal = current.x != 0f;
+        bool horizontal = facingHorizontal ? x * turnBias >= y : x > y * turnBias;
+
+        return horizontal
+            ? new Vector2(Mathf.Sign(velocity.x), 0f)
+            : new Vector2(0f, Mathf.Sign(velocity.y));
+    }
+}

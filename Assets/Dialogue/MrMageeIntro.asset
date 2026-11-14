@@ -14,6 +14,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
   lines:
   - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
-    text: this is a test
+    text: hello? hellooo....
   - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
-    text: why are you gay?
+    text: yes hi, this is mr magee.
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: you're late.
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: ...
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: what do you mean you called out 2 weeks ago?
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: i have you right here as availa-
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: ...
+  - speaker: {fileID: 11400000, guid: e522f465f08af41b8ab4121469930fc9, type: 2}
+    text: wait, what's your name again?

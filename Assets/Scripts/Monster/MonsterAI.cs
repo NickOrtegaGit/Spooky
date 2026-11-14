@@ -4,7 +4,8 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D))]
 public class MonsterAI : NetworkBehaviour
 {
-    public enum State { Patrol, Chase }
+    // Appended, not inserted: the state replicates as its number.
+    public enum State { Patrol, Chase, Alert }
 
     [Header("Movement")]
     [SerializeField] private float patrolSpeed = 2f;
@@ -15,6 +16,12 @@ public class MonsterAI : NetworkBehaviour
     [SerializeField] private float detectionRadius = 6f;
     [SerializeField] private float loseInterestRadius = 9f;
     [SerializeField] private LayerMask sightBlockers;
+
+    [Header("Alert")]
+    [Tooltip("Seconds it stands still, facing the player, between spotting " +
+             "them and giving chase — the player's moment to react. Match " +
+             "the alert animation's length. 0 chases at once.")]
+    [SerializeField, Min(0f)] private float alertDuration = 0.8f;
 
     // Resolved at spawn from the scene's PatrolRoute; a prefab cannot hold
     // references to scene objects.
@@ -28,8 +35,12 @@ public class MonsterAI : NetworkBehaviour
     private IPathfinder pathfinder;
     private int waypointIndex;
     private Transform chaseTarget;
+    private float alertEndsAt;
 
     public State CurrentState => currentState.Value;
+
+    /// <summary>Server only. Who it is alerted by or chasing; null on patrol.</summary>
+    public Transform ServerTarget => chaseTarget;
 
     private void Awake()
     {
@@ -64,6 +75,9 @@ public class MonsterAI : NetworkBehaviour
             case State.Patrol:
                 TickPatrol();
                 break;
+            case State.Alert:
+                TickAlert();
+                break;
             case State.Chase:
                 TickChase();
                 break;
@@ -76,7 +90,9 @@ public class MonsterAI : NetworkBehaviour
         if (player != null)
         {
             chaseTarget = player;
-            currentState.Value = State.Chase;
+            alertEndsAt = Time.time + alertDuration;
+            rb.linearVelocity = Vector2.zero;
+            currentState.Value = State.Alert;
             return;
         }
 
@@ -94,6 +110,30 @@ public class MonsterAI : NetworkBehaviour
         }
 
         MoveToward(waypoint.position, patrolSpeed);
+    }
+
+    /// <summary>
+    /// Stands still while the alert plays, then chases — unless the player
+    /// got out of sight or out of range meanwhile, which is a real escape.
+    /// </summary>
+    private void TickAlert()
+    {
+        rb.linearVelocity = Vector2.zero;
+        if (Time.time < alertEndsAt) return;
+
+        bool stillThere = chaseTarget != null
+            && Vector2.Distance(rb.position, chaseTarget.position) <= loseInterestRadius
+            && HasLineOfSight(chaseTarget);
+
+        if (stillThere)
+        {
+            currentState.Value = State.Chase;
+        }
+        else
+        {
+            chaseTarget = null;
+            currentState.Value = State.Patrol;
+        }
     }
 
     private void TickChase()

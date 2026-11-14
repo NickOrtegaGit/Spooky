@@ -60,6 +60,10 @@ Shader "Spooky/VhsDistortion"
             float _Aberration, _ScanlineStrength, _ScanlineCount;
             float _NoiseStrength, _Desaturation, _Vignette;
             float _CrtEnabled;
+
+            // Set globally by VhsController. Unity's _Time restarts on every
+            // scene load, which made the tape visibly restart at each cut.
+            float _VhsTime;
             float _CrtScanlines, _CrtArtRows, _CrtGlow, _CrtBrightness, _CrtCurvature;
 
             // Cheap hash noise. A texture lookup would be steadier, but this
@@ -150,7 +154,7 @@ Shader "Spooky/VhsDistortion"
                 }
 
                 float s = saturate(_Strength);
-                float time = _Time.y;
+                float time = _VhsTime;
 
                 // --- Horizontal wobble: the tape not tracking straight ---
                 float wobble = sin(uv.y * _WobbleFrequency + time * _WobbleSpeed)

@@ -14,6 +14,11 @@ using UnityEngine;
 public class VhsController : MonoBehaviour
 {
     private static readonly int StrengthId = Shader.PropertyToID("_Strength");
+    private static readonly int TimeId = Shader.PropertyToID("_VhsTime");
+
+    // Each scene has its own controller, so the last strength is carried
+    // across the cut — the new one picks up where the old one left off.
+    private static float carriedStrength = -1f;
 
     [Header("Material")]
     [Tooltip("The material using Spooky/VhsDistortion — the same one on the Renderer Feature.")]
@@ -61,18 +66,24 @@ public class VhsController : MonoBehaviour
 
     private void OnEnable()
     {
-        current = baseStrength;
+        current = carriedStrength >= 0f ? carriedStrength : baseStrength;
         Apply(current);
     }
 
     private void OnDisable()
     {
+        carriedStrength = current;
+
         // Leave the material clean — it is an asset, so edits persist.
         Apply(0f);
     }
 
     private void Update()
     {
+        // Game time, never reset by a scene load. Unscaled, so the tape keeps
+        // rolling if timeScale is ever paused.
+        Shader.SetGlobalFloat(TimeId, Time.unscaledTime);
+
         float target = overrideStrength ? overrideValue : ComputeTarget();
 
         current = smoothing > 0f

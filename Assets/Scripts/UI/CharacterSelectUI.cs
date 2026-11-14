@@ -215,6 +215,7 @@ public class CharacterSelectUI : MonoBehaviour
         if (!ok)
         {
             ScreenTransition.Next = ScreenTransition.Entry.None;
+            if (introDirector != null) introDirector.ShowScreen();
             if (cameraPan != null) cameraPan.PanIn();
 
             busy = false;
