@@ -22,19 +22,29 @@ public class RelayConnectionManager : MonoBehaviour
 {
     public static RelayConnectionManager Instance { get; private set; }
 
-#if UNITY_WEBGL && !UNITY_EDITOR
-    private const string ConnectionType = "wss";
-    private const bool UseWebSockets = true;
-#else
-    private const string ConnectionType = "dtls";
-    private const bool UseWebSockets = false;
-#endif
-
     [SerializeField] private int maxPlayers = 4;
+
+    [Tooltip("wss runs over TCP port 443 like web traffic, so it gets through campus and " +
+             "other managed networks that drop or time out UDP. Off = dtls (UDP): lower " +
+             "latency on a normal home connection. WebGL always uses wss.")]
+    [SerializeField] private bool useWebSockets = true;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    private bool UseWebSockets => true;
+#else
+    private bool UseWebSockets => useWebSockets;
+#endif
+    private string ConnectionType => UseWebSockets ? "wss" : "dtls";
 
     public string JoinCode { get; private set; } = string.Empty;
     public string Status { get; private set; } = "Not connected";
     public bool IsBusy { get; private set; }
+
+    /// <summary>Realtime when hosting or joining succeeded, for diagnosing drops.</summary>
+    public float ConnectedAt { get; private set; }
+
+    /// <summary>"wss" or "dtls" — what this session connects to Relay over.</summary>
+    public string Protocol => ConnectionType;
 
     public event Action OnStateChanged;
 
@@ -137,7 +147,8 @@ public class RelayConnectionManager : MonoBehaviour
                 return false;
             }
 
-            SetStatus($"Hosting — code {JoinCode}");
+            ConnectedAt = Time.realtimeSinceStartup;
+            SetStatus($"Hosting — code {JoinCode} ({ConnectionType})");
             return true;
         }
         catch (Exception e)
@@ -210,7 +221,8 @@ public class RelayConnectionManager : MonoBehaviour
             }
 
             JoinCode = NormalizeCode(code);
-            SetStatus($"Connected to {JoinCode}");
+            ConnectedAt = Time.realtimeSinceStartup;
+            SetStatus($"Connected to {JoinCode} ({ConnectionType})");
             return true;
         }
         catch (Exception e)

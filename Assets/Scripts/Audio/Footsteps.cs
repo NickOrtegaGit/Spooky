@@ -1,29 +1,31 @@
 using UnityEngine;
 
 /// <summary>
-/// Footsteps for one player, played on every client that can see them.
+/// Footsteps for anything that walks — a player or the monster — played on
+/// every client that can see it.
 ///
 /// Nothing is networked: movement already is. Each client watches this copy
-/// of the player move and plays a step every stride length it covers, so the
-/// host, the owner and every remote client hear the same player walking
-/// without a single message. Walk versus sprint is read from PlayerAnimator,
-/// so the sound always matches the animation on screen.
+/// move and plays a step every stride length it covers, so the host, the
+/// owner and every remote client hear the same footsteps without a single
+/// message. Walk versus run is read from the animator on the same object
+/// (PlayerAnimator, MonsterAnimator — any IFootstepSource), so the sound
+/// always matches the animation on screen.
 ///
 /// Steps are triggered by distance rather than animation events: a stride is
-/// a stride however fast the player moves, so the rhythm cannot drift out of
+/// a stride however fast it moves, so the rhythm cannot drift out of
 /// step with speed.
 /// </summary>
-[RequireComponent(typeof(PlayerAnimator))]
-public class PlayerFootsteps : MonoBehaviour
+public class Footsteps : MonoBehaviour
 {
-    [Tooltip("Positional source on the player. Output: the mixer's SFX group.")]
+    [Tooltip("Positional source on this object. Output: the mixer's SFX group.")]
     [SerializeField] private AudioSource audioSource;
 
     [Header("Clips")]
     [Tooltip("Single footfalls. Six or more hides the repetition.")]
     [SerializeField] private AudioClip[] walkClips;
 
-    [Tooltip("Heavier, punchier footfalls. Empty: sprinting uses the walk clips.")]
+    [Tooltip("Running footfalls — sprinting, or the monster chasing. Empty: " +
+             "running uses the walk clips.")]
     [SerializeField] private AudioClip[] sprintClips;
 
     [Header("Rhythm")]
@@ -34,7 +36,7 @@ public class PlayerFootsteps : MonoBehaviour
              "running strides are longer — though steps still come faster.")]
     [SerializeField] private float sprintStride = 1.6f;
 
-    [Tooltip("How far a player moves from standing before the first step " +
+    [Tooltip("How far it moves from standing before the first step " +
              "plays, so starting to walk sounds immediate.")]
     [SerializeField] private float firstStepDistance = 0.25f;
 
@@ -50,14 +52,15 @@ public class PlayerFootsteps : MonoBehaviour
              "door push — not walking, and makes no steps.")]
     [SerializeField] private float teleportDistance = 1f;
 
-    private PlayerAnimator playerAnimator;
+    private IFootstepSource source;
     private Vector3 lastPosition;
     private float travelled;
     private AudioClip lastClip;
 
     private void Awake()
     {
-        playerAnimator = GetComponent<PlayerAnimator>();
+        source = GetComponent<IFootstepSource>();
+        if (source == null) Debug.LogError("Footsteps needs an IFootstepSource (PlayerAnimator, MonsterAnimator) on the same object.", this);
         if (audioSource == null) audioSource = GetComponent<AudioSource>();
     }
 
@@ -69,6 +72,8 @@ public class PlayerFootsteps : MonoBehaviour
 
     private void Update()
     {
+        if (source == null) return;
+
         Vector3 position = transform.position;
         float moved = Vector2.Distance(position, lastPosition);
         lastPosition = position;
@@ -78,13 +83,13 @@ public class PlayerFootsteps : MonoBehaviour
         // The replicated moving flag, not this frame's distance: a host's copy
         // can move only on physics frames, and reading frame-by-frame would
         // treat every frame in between as stopping.
-        if (!playerAnimator.IsMoving)
+        if (!source.IsMoving)
         {
             travelled = walkStride - firstStepDistance;
             return;
         }
 
-        bool sprinting = playerAnimator.IsSprinting;
+        bool sprinting = source.IsSprinting;
         float stride = sprinting ? sprintStride : walkStride;
 
         travelled += moved;
@@ -108,7 +113,7 @@ public class PlayerFootsteps : MonoBehaviour
         if (clip == null) return;
 
         float volume = 1f + Random.Range(-volumeVariation, volumeVariation);
-        if (playerAnimator.IsOwner) volume *= ownVolume;
+        if (source.IsOwnSteps) volume *= ownVolume;
 
         audioSource.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
         audioSource.PlayOneShot(clip, volume);

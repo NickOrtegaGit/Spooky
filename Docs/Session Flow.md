@@ -109,7 +109,9 @@ Nobody can join a host still picking a skin, which is correct.
 
 A see-through van driving, Mr. Magee at the wheel, four seats in the back.
 The join code is painted on the side as if it were a slogan:
-"ODDJOB INC — CALL US — CODE: XXXXXX".
+"ODDJOB INC — CALL US — CODE: XXXXXX". It is a world-space TextMeshPro
+(2026-11-10), so it scrolls in with the van rather than fading in as UI
+([[UI]]).
 
 - **Same seating on every screen.** Host is seat 1, joiners fill the lowest
   free seat, and you see everyone. Your own seat is marked.
@@ -132,6 +134,19 @@ exists.
 
 Joins are refused once the house loads.
 
+## Dev skip
+
+For playtesting without the cutscenes (2026-11-10). `DevSkip`:
+
+- **Q in MainMenu or Character** — hosts at once with the saved name and
+  skin ("Employee" if none) and loads the van, no pans, no phone call.
+- **Q in the Van** (host) — loads the house.
+
+Q, Q from launch is the house. Ignored while typing in a field, and in the
+house, where Q drops the held item. Compiled only under `UNITY_EDITOR ||
+DEVELOPMENT_BUILD`, so a release build has none. Still goes through Relay,
+so it needs a connection. Clients join the normal way.
+
 ## Pieces
 
 | Piece | Where | Job |
@@ -148,6 +163,7 @@ Joins are refused once the house loads.
 | `CameraPan` | each scene's camera | Pans into and out of darkness between scenes |
 | `ScreenTransition` | static | Which way the next scene's camera enters |
 | `PlayFromMainMenu` | Editor | Play always starts from MainMenu (Tools > Spooky) |
+| `DevSkip` | NetworkManager object, MainMenu | Playtest shortcut: Q skips ahead (Editor / dev builds only) |
 
 `SessionManager` also destroys the duplicate NetworkManager object that
 MainMenu brings back on every return trip; NGO keeps the original alive

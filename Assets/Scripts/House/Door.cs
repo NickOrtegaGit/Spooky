@@ -59,6 +59,16 @@ public class Door : Interactable
     [Tooltip("Layers to sweep for players when the door shuts.")]
     [SerializeField] private LayerMask playerLayers = ~0;
 
+    [Header("Open leaf")]
+    [Tooltip("Optional. A child collider on the floor footprint of the leaf " +
+             "swung up (UpDown) or right (LeftRight) — the thin strip along the " +
+             "open leaf's base, not the whole sprite, or it walls off the " +
+             "doorway. Solid only while the door is open that way.")]
+    [SerializeField] private Collider2D openBlockerPositive;
+
+    [Tooltip("Optional. The same for the leaf swung down (UpDown) or left (LeftRight).")]
+    [SerializeField] private Collider2D openBlockerNegative;
+
     [Tooltip("Optional. Left empty, the door snaps open instead of animating.")]
     [SerializeField] private Animator animator;
 
@@ -124,15 +134,20 @@ public class Door : Interactable
         base.Awake();
         blocker = GetComponent<Collider2D>();
 
-        // Only one collider may belong to the leaf. A second one — often left
-        // on a child, or added alongside the box — never gets toggled and
-        // blocks the doorway even while the door reads as open.
-        var allColliders = GetComponentsInChildren<Collider2D>();
-        if (allColliders.Length > 1)
+        // Only one collider may close the doorway. A stray one — often left on
+        // a child, or added alongside the box — never gets toggled and blocks
+        // the doorway even while the door reads as open. The open-leaf
+        // blockers are the deliberate exception.
+        int strays = 0;
+        foreach (Collider2D other in GetComponentsInChildren<Collider2D>(true))
+        {
+            if (other != blocker && other != openBlockerPositive && other != openBlockerNegative) strays++;
+        }
+        if (strays > 0)
         {
             Debug.LogWarning(
-                $"Door '{name}' has {allColliders.Length} colliders; only '{blocker?.GetType().Name}' " +
-                "on the root is toggled. Remove the others or the doorway stays blocked.", this);
+                $"Door '{name}' has {strays} collider(s) besides its doorway blocker and open-leaf " +
+                "blockers. Remove them or the doorway stays blocked.", this);
         }
         leafRenderer = GetComponent<SpriteRenderer>();
 
@@ -398,6 +413,11 @@ public class Door : Interactable
     private void ApplyState(bool instant)
     {
         if (blocker != null) blocker.isTrigger = isOpen.Value;
+
+        // The open leaf is solid where it swung to: walking into it, not
+        // under it. Flips with the state, like the doorway itself.
+        if (openBlockerPositive != null) openBlockerPositive.enabled = isOpen.Value && swingPositive.Value;
+        if (openBlockerNegative != null) openBlockerNegative.enabled = isOpen.Value && !swingPositive.Value;
 
         // A leaf swinging down comes toward the camera and should cover the
         // player. Everything else — closed, or swung up and away — sits at the

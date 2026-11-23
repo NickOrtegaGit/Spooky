@@ -14,7 +14,8 @@ using UnityEngine;
 /// Room membership is deliberately **sticky**. Doorways and polygon seams
 /// leave the player briefly inside no room at all, and switching to "nothing
 /// visible" for those frames would flicker. Instead the last room entered
-/// stays current until the player is fully inside a different one.
+/// stays current until the player has left it completely: where two rooms
+/// overlap, the one you came from wins until you are out the other side.
 /// </summary>
 public class RoomTracker : MonoBehaviour
 {
@@ -95,10 +96,14 @@ public class RoomTracker : MonoBehaviour
         ResolveLocalPlayer();
         if (localPlayer == null) return;
 
-        Room found = RoomAt(localPlayer.position);
+        Vector2 point = localPlayer.position;
 
-        // Sticky: only a different room displaces the current one. Being inside
-        // no room — a doorway, a gap between polygons — keeps the last one.
+        // Sticky: while the player is still inside the current room — including
+        // where it overlaps a neighbour — it stays current. Only once they are
+        // fully out of it does a different room take over, and being inside no
+        // room (a doorway, a gap between polygons) keeps the last one.
+        Room found = currentRoom != null && currentRoom.Contains(point) ? currentRoom : RoomAt(point);
+
         if (found != null && found != currentRoom)
         {
             previousRoom = currentRoom;

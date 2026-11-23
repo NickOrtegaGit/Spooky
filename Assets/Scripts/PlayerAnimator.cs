@@ -6,7 +6,7 @@ using UnityEngine;
 /// player animate — not just their own.
 /// </summary>
 [RequireComponent(typeof(Animator))]
-public class PlayerAnimator : NetworkBehaviour
+public class PlayerAnimator : NetworkBehaviour, IFootstepSource
 {
     private static readonly int MoveXHash = Animator.StringToHash("MoveX");
     private static readonly int MoveYHash = Animator.StringToHash("MoveY");
@@ -62,6 +62,9 @@ public class PlayerAnimator : NetworkBehaviour
     /// anything else matching the animation should read.
     /// </summary>
     public bool IsSprinting => IsOwner ? ownerSprinting : isSprinting.Value;
+
+    /// <summary>This client's own player — its steps play quieter.</summary>
+    public bool IsOwnSteps => IsOwner;
 
     /// <summary>
     /// Owner only. Called from PlayerMovement the moment sprint input changes,

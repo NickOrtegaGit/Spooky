@@ -4,8 +4,11 @@ Build in this order. Do not skip ahead.
 
 ## v1 — local multiplayer (current)
 
-- 1-2 hand-built (non-procedural) house layouts
-- One simple monster behavior: patrol -> chase, no complex states yet
+- 1-2 hand-built (non-procedural) house layouts — the first is planned:
+  nine rooms, one long loop, a backyard capture spot ([[House Layout]])
+- Monster: patrol → alert → chase (built); A\* through the house; carry a
+  caught player to the backyard ([[Capture and Rescue]])
+- Hiding spots, and capture → rescue as the lose condition
 - Small fixed task list
 - Tested with 2 local clients (same PC/LAN), no internet-facing networking
 

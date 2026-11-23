@@ -11,7 +11,7 @@ using UnityEngine;
 /// added; the override controller swaps the monster's clips into the rest.
 /// </summary>
 [RequireComponent(typeof(Animator))]
-public class MonsterAnimator : NetworkBehaviour
+public class MonsterAnimator : NetworkBehaviour, IFootstepSource
 {
     private static readonly int MoveXHash = Animator.StringToHash("MoveX");
     private static readonly int MoveYHash = Animator.StringToHash("MoveY");
@@ -33,6 +33,15 @@ public class MonsterAnimator : NetworkBehaviour
     private readonly NetworkVariable<bool> isMoving =
         new NetworkVariable<bool>(false);
 
+    /// <summary>Whether it is walking or running, as every client sees it.</summary>
+    public bool IsMoving => isMoving.Value;
+
+    /// <summary>Running is chasing — what footsteps and anything matching the run animation read.</summary>
+    public bool IsSprinting => ai != null && ai.CurrentState == MonsterAI.State.Chase;
+
+    // The host owns the monster, but these are never "your own" steps.
+    bool IFootstepSource.IsOwnSteps => false;
+
     private Animator animator;
     private Rigidbody2D rb;
     private MonsterAI ai;
@@ -53,7 +62,7 @@ public class MonsterAnimator : NetworkBehaviour
         // Running is chasing, and the alert comes before it. The AI state
         // already replicates, so nothing extra crosses the wire for either.
         MonsterAI.State state = ai != null ? ai.CurrentState : MonsterAI.State.Patrol;
-        animator.SetBool(IsSprintingHash, state == MonsterAI.State.Chase);
+        animator.SetBool(IsSprintingHash, IsSprinting);
         animator.SetBool(IsAlertedHash, state == MonsterAI.State.Alert);
     }
 

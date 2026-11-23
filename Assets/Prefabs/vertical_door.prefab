@@ -266,6 +266,8 @@ MonoBehaviour:
   playerLayers:
     serializedVersion: 2
     m_Bits: 1
+  openBlockerPositive: {fileID: 0}
+  openBlockerNegative: {fileID: 0}
   animator: {fileID: 1339135528851053716}
   audioSource: {fileID: 6234627462878500788}
   openClips:

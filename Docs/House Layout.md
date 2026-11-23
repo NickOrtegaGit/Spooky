@@ -5,6 +5,50 @@
 1-2 hand-built layouts using Unity's Tilemap. Non-procedural. Enough for the
 monster to patrol and tasks to be placed in.
 
+### The planned house (2026-11-17)
+
+Not built yet — the test room below is still what exists.
+
+```
+                            [closet]
+   [ TBD ]      [BACKYARD]      [Bedroom]
+      D              D              D
+  [Library] ──D── [Middle hall] ──D── [Laundry]
+      D                                 D
+[side]─[ TBD ] ──D── [ Foyer ] ──D── [Kitchen]─[pantry]
+                         │
+                     entrance ← van
+```
+
+(D = door. The closet, side room and pantry hang off their rooms.)
+
+- **One long loop, not small ones.** Foyer → TBD → Library → Middle hall →
+  Laundry → Kitchen → Foyer: six rooms, six doors. There was a Foyer–Middle
+  hall door; removing it turned two tight 4-room loops (a figure-8, easy to
+  run circles in) into this one. A long loop lets a chase end without a
+  capture, but costs six doors per lap, and once the monster has A\* it can
+  come round the other way to cut you off.
+- **The top row is all dead ends** — the TBD room, the backyard, the
+  bedroom, each with one door. Dead ends are where the risk is: hiding
+  spots and tasks go there ([[Capture and Rescue]]).
+- **The backyard** is the capture spot: one entrance, outdoors, off the
+  middle hall — a room deeper than the foyer. Also a task and a hiding spot.
+  Outdoor treatment: a little moonlight (darker inside than out), wind,
+  fence or hedge for walls. One Room for occlusion.
+- **Foyer** is the entrance from the van, bottom centre: start safe, the
+  danger is at the back.
+- **TBD ideas:** dining room (bottom left), bathroom (its side room), study
+  or nursery (top left).
+- If one loop is still too forgiving in playtests, cut Library–TBD or
+  Laundry–Kitchen too: no loops, only branches.
+
+Before art: **block it out in plain tiles** and walk it with the dev skip
+([[Session Flow]]). Chase speed is 4 units/s — a 12-tile room is 3 s across.
+Each room is its own `Room` polygon; split any shape that would need a hole.
+
+**Needs A\* first.** The monster's `DirectPathfinder` walks straight at its
+target and sticks on the first wall between rooms ([[Monster AI]]).
+
 ### Built so far
 
 One room, in `SampleScene`:
@@ -115,8 +159,8 @@ Server-side sweep, plus an RPC to the pushed player's own client: the owner
 simulates its own movement, so a server-only transform change is overwritten
 on the next input frame. The RPC also zeroes velocity, or they drift back in.
 
-Set **Player Layers** on each door prefab — it defaults to Everything, which
-would sweep the monster too.
+**Player Layers** can stay broad: the sweep only ever moves objects that are
+player objects (`IsPlayerObject`), so it never shoves the monster.
 
 ### Room occlusion
 
@@ -137,9 +181,13 @@ which stops at the room boundary because the mask draws over it.
 should see down end to end is one Room however many doorways it has, and a
 large room reveals all of itself the moment you enter.
 
-**Membership is sticky.** A different room displaces the current one, but
-being inside *no* room — a doorway, a seam between polygons — keeps the last
-one. Without that, gaps flicker.
+**Membership is sticky.** The current room holds until the player is fully
+out of its polygon, so where two rooms **overlap**, the one you came from
+wins until you leave it (2026-11-18 — before, whichever room was first in
+the list won, and standing in an overlap flickered between them). Being
+inside *no* room — a doorway, a seam between polygons — keeps the last one.
+Without that, gaps flicker. "Inside" is the player's position point (the
+pivot), not their whole collider.
 
 **Crossing cross-fades.** Both rooms are stencilled for `transitionSeconds`
 while the old one blacks out, so the screen never blinks between them.
@@ -235,8 +283,9 @@ when a fade mysteriously does nothing.
 
 ### Still needed
 
-Multiple rooms, hallways, a second layout. Vertical (left/right) doors — the
-current `Door` handles up/down swings only.
+The planned house above, blocked out in tiles. A second layout. (Vertical
+left/right doors exist now — `Door.orientation` — with their open leaf being
+redrawn to fold flat against the wall.)
 
 ## v3 — procedural, deterministic
 

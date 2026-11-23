@@ -77,6 +77,7 @@ public class SessionManager : MonoBehaviour
         nm.OnServerStopped += OnServerStopped;
         nm.OnClientConnectedCallback += OnClientConnected;
         nm.OnClientDisconnectCallback += OnClientDisconnect;
+        nm.OnTransportFailure += OnTransportFailure;
     }
 
     private void OnDestroy()
@@ -90,6 +91,7 @@ public class SessionManager : MonoBehaviour
         nm.OnServerStopped -= OnServerStopped;
         nm.OnClientConnectedCallback -= OnClientConnected;
         nm.OnClientDisconnectCallback -= OnClientDisconnect;
+        nm.OnTransportFailure -= OnTransportFailure;
     }
 
     // ---- Connection ----------------------------------------------------
@@ -140,6 +142,23 @@ public class SessionManager : MonoBehaviour
             : nm.DisconnectReason;
 
         ReturnToMenu(reason);
+    }
+
+    /// <summary>
+    /// The Relay connection itself died — usually the game was frozen too long
+    /// to keep it alive (Run In Background off, or a long hitch). NGO shuts the
+    /// session down on its own, but nothing took the player anywhere: they were
+    /// left in a dead house with the cursor freed and no controls. The menu,
+    /// with a reason, is the only sensible place to go.
+    /// </summary>
+    private void OnTransportFailure()
+    {
+        var relay = RelayConnectionManager.Instance;
+        string detail = relay != null
+            ? $" ({relay.Protocol}, {Time.realtimeSinceStartup - relay.ConnectedAt:0}s after connecting)"
+            : "";
+        Debug.LogWarning($"SessionManager: transport failure — the Relay connection was lost{detail}. Returning to the menu.");
+        ReturnToMenu("Lost the connection — the job was called off.");
     }
 
     // ---- Scene flow ----------------------------------------------------

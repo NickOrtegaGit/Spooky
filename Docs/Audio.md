@@ -154,7 +154,9 @@ both changes in the same tick but in no guaranteed callback order.
       through the UI group, 2D, local only. Keys that do a button's job
       (A/D cycling, Enter to submit) call `UISounds.Click()`. Built, not
       explicitly confirmed. Made in jsfxr, 16-bit.
-- [x] Footsteps — `PlayerFootsteps` on the Player prefab. A step every
+- [x] Footsteps — `Footsteps` (was `PlayerFootsteps`; generalized
+      2026-11-17 for anything implementing `IFootstepSource` — the monster
+      too, its run being its chase) on the Player prefab. A step every
       **stride** of distance covered, on every client for every player it
       sees: movement is replicated, so the steps need no networking.
       Walk vs sprint is read from `PlayerAnimator.IsMoving` / `IsSprinting`

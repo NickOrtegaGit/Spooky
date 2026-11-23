@@ -17,6 +17,7 @@ Tone: scary but silly, not grim.
 ## Design
 
 - [[Gameplay Loop]] — the shape of a full round
+- [[Capture and Rescue]] — what getting caught costs; hiding spots
 
 ## Systems
 

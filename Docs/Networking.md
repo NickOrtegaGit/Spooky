@@ -79,3 +79,39 @@ means the browser target needs no connection-layer rework.
   matchmaking is ever wanted.
 - ~~Test across two machines~~ — **done 2026-09-13, worked first try.**
   Two Macs on different networks, connected by join code, no port forwarding.
+
+## Gotcha: Run In Background, and transport failures
+
+With **Run In Background** off (Player settings), Unity freezes whenever its
+window is not focused — clicking over to Aseprite, the browser, a terminal.
+Frozen, it stops the traffic that keeps the Relay connection alive; Relay
+drops it, and on refocus the log shows `Failed to establish connection with
+the Relay server` then `Transport failure!`. NGO shuts the session down.
+Found 2026-11-17: ten of these in one day's log, each one "the game randomly
+broke" — cursor freed, controls dead.
+
+- **Run In Background must be on** for an online game: a host that pauses
+  when tabbed out freezes everyone.
+- `SessionManager` handles `NetworkManager.OnTransportFailure` by returning
+  to the menu with a message, so a connection that drops for any other
+  reason (Wi-Fi, sleep, a long hitch) lands somewhere sensible.
+
+### Campus Wi-Fi drops Relay too (2026-11-18)
+
+With Run In Background on, sessions on **UCF campus Wi-Fi** still dropped
+with the same `Failed to establish connection with the Relay server` while
+the game was running. On a **phone hotspot it never happened**, so it is the
+network — campus networks block, throttle, or time out game traffic and
+long-lived connections. Not a key issue: players at home are unaffected.
+Backburnered.
+
+- `RelayConnectionManager` has **Use Web Sockets** (default on): `wss` over
+  TCP 443 instead of `dtls` over UDP. It did not demonstrably fix campus
+  drops; untick it for slightly lower latency once campus testing is not a
+  concern. WebGL always uses `wss`.
+- The drop is logged with protocol and session length —
+  `[Relay] Hosting — code X (wss)` and `…lost (wss, 412s after connecting)` —
+  so a pattern (same length every time = a network time limit) shows up.
+- The real fix, if it ever matters: **reconnect** — a new allocation and
+  rejoin, which NGO does not do on its own. Substantial work.
+- **Playtest on a hotspot** when on campus.

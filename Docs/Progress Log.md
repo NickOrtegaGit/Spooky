@@ -703,11 +703,136 @@ whether the look stays.
   last edit; the scripts compiled cleanly with Unity's own compiler. A
   refresh cleared it. Check the Console's first red line before assuming.
 
+## 2026-10-17 → 2026-11-10 — monster animation and alert, a dev skip, polish
+
+**Working (confirmed by playing):** the monster's **alert** pause before a
+chase, and the Van canvas back above the cursor. Everything else below is
+built and set up in the saved files but not yet explicitly confirmed in play.
+
+- **Monster animation.** `MonsterAnimator` drives Idle / Walk / Run in four
+  directions from the host's simulation, with the player's parameter names.
+  Run = the Chase state. Facing snaps to four ways with a bias so diagonal
+  paths do not flicker. Controller: `MonsterBase` (a copy of `P1.controller`
+  with an Alert state) under `Monster.overrideController`, which swaps in the
+  clips from `monsterv1 1.aseprite`. See [[Monster AI]].
+- **Alert state.** On spotting a player the monster stops, turns to face them
+  and plays the alert (`look_around`, 2.4 s) for **Alert Duration**, then
+  chases — or returns to patrol if the player got out of sight or range
+  meanwhile. Gives the player a moment to register and react.
+- **Catch range** is now a trigger circle (radius 1) on the monster, separate
+  from the solid box that handles walls.
+- **Dev skip.** `DevSkip` on the NetworkManager: **Q** in MainMenu or
+  Character hosts at once and loads the van; Q in the van (host) loads the
+  house. Editor and development builds only. See [[Session Flow]].
+- **VHS continuous across scenes.** The shader runs on its own `_VhsTime`
+  instead of Unity's `_Time`, and the strength carries from one scene's
+  controller to the next. See [[Shaders]].
+- **House VHS toned down** near the monster: base 0.2, proximity 0.3,
+  falloff 3.
+- **Character screen fades out** on Continue before Mr. Magee's outro, so it
+  is not just sitting there while he talks. Brought back on a failed
+  connection. See [[Dialogue]].
+- **Join code painted on the van.** CodeText is now a world-space
+  TextMeshPro, so it scrolls in with the van instead of fading in as UI.
+- **Name input** has custom art (`name_input.aseprite`).
+- **Player's warm bubble** larger: inner 2.5, outer 4.
+
+### Problems hit, and fixes
+
+- **The alert showed only its first frame.** Alert Duration (0.8 s default)
+  was shorter than the clip's first frame (1 s), so the monster was already
+  chasing before frame 2. The controller was fine. Match Alert Duration to
+  the clip length.
+- **An override controller cannot add states** — only swap clips. The alert
+  needed a real controller (`MonsterBase`); pointing the existing override at
+  it kept every clip swap, since both use the same player clips.
+- **The VHS effect visibly restarted at each scene cut.** Unity's shader
+  `_Time` is time since the scene loaded. Fixed with a global `_VhsTime` from
+  `Time.unscaledTime`.
+- **The system cursor flashed over the custom one between scenes.**
+  `CursorControl.Unlock()` set `Cursor.visible = true` on every scene load,
+  and `SoftwareCursor` hid it again only in LateUpdate — a scene load is a
+  long frame, so it showed. With a software cursor present, unlocking now
+  leaves the system cursor hidden.
+- **The Van canvas drew over the cursor** — it was on Overlay again. Screen
+  Space - Camera, Plane Distance 5, Order 100.
+- **Fading the character screen needs its own CanvasGroup** on `Screen`.
+  CameraPan forces the Canvas's group to alpha 1 whenever it pans in Slide
+  Ui mode, so a fade there popped back in.
+- **The flashlight drawing behind the player** is by design: `Flashlight`
+  sets its own order every frame — 95 (behind) aiming up, 105 otherwise —
+  so the prefab's Order in Layer is overwritten. Tune Order In Front Of /
+  Behind Player instead.
+- **Q already drops the held item** in the house, so the dev skip ignores
+  the house.
+
+## 2026-11-17 — the house planned; capture, rescue and hiding decided
+
+**Design, not built.** See [[House Layout]] and the new
+[[Capture and Rescue]].
+
+- **The house:** nine rooms in a 3 × 3 (plus closet, pantry, a side room).
+  The bottom two rows form **one long six-room loop**; the top row (a TBD
+  room, the backyard, the bedroom) is all dead ends. Foyer at the front,
+  from the van.
+- **Removed the Foyer–Middle hall door.** With it the ground floor was two
+  tight 4-room loops sharing that door — a figure-8, exactly the "run in
+  circles" layout Nick wanted to avoid. Without it, one long loop, and the
+  backyard sits a room deeper.
+- **Capture and rescue** (after Dead by Daylight): the monster drags a
+  caught player to the **backyard** — one entrance, outdoors, also holding a
+  task and a hiding spot. Teammates rescue them before a timer runs out;
+  everyone captured loses the round. The monster **leaves on patrol** after
+  a drop instead of camping the only door — possible because it is AI.
+  Answers the long-open "what does caught cost".
+- **Hiding spots** (after Outlast's lockers): sparse, mostly in dead ends;
+  one player each, server-decided; hidden players invisible to the monster;
+  seen going in means pulled out.
+- **Build order:** block out the house → A\* pathfinding → hiding → capture,
+  drag, rescue → noise.
+
+Also built this stretch, compiled, **not yet confirmed in play**:
+
+- **`Footsteps`** (was `PlayerFootsteps`) works for anything implementing
+  `IFootstepSource` — PlayerAnimator, MonsterAnimator. The monster's run is
+  its chase, and its steps are never treated as "your own" (the host owns
+  it). Waiting on the monster's stomp clips. See [[Audio]].
+- **Door open-leaf blockers** — `Door.openBlockerPositive / Negative`, solid
+  only while the door is open that way. The vertical door's face-on open
+  panel stood over the walkway, so a full-panel blocker walled off the
+  exit; the vertical door is being redrawn to fold flat against the wall
+  instead, and needs no blockers. See [[House Layout]].
+- **Transport failure → back to the menu.** Today's log had ten
+  `Transport failure!` errors: **Run In Background was off**, so switching
+  windows froze the game, the Relay connection timed out, and NGO shut the
+  session down — cursor freed, controls dead, no way out. Fixes: tick Run
+  In Background (Player settings), and `SessionManager` now returns to the
+  menu on `OnTransportFailure`. See [[Networking]].
+
 ## Next
 
+- [ ] **Block out the planned house** in plain tiles ([[House Layout]]);
+      walk it with the dev skip
+- [ ] **A\* pathfinding** — the loop needs it ([[Monster AI]])
+- [ ] **Hiding spots**, then **capture → drag → rescue**
+      ([[Capture and Rescue]])
 - [ ] **Noise system** — the monster cannot hear, so tasks are not yet
       dangerous. [[Noise]] has the design; [[Monster AI]] needs an investigate
-      state. Probably the highest-value thing left.
+      state.
+- [ ] Vertical door: new fold-flat clips; delete OpenPanelLeft / Right and
+      leave its blocker slots empty
+- [ ] *Backburner:* campus Wi-Fi drops Relay sessions (hotspot is fine) —
+      auto-reconnect if it ever matters ([[Networking]])
+- [ ] *Low priority:* planned items — sneakers, teleporter, tracker, noise
+      machine, potions ([[Items]])
+- [ ] Monster footstep clips (code ready); confirm the player's footsteps
+      after the `Footsteps` rename
+- [ ] Confirm in play: VHS carrying across cuts, no system-cursor flash, the
+      character screen fading before the outro, the dev skip, the code
+      scrolling in with the van
+- [ ] Monster: a dedicated alert animation if `look_around` should stay
+      idle-only (both use it now); a sound on the alert
+- [ ] Delete the old, disabled UI `CodeText` under the Van's Canvas
 - [ ] More sounds — sink clang, dishes ([[Audio]]); confirm UI and flashlight clicks
 - [ ] Dark vision that adjusts — grows the longer you stay in the dark, shrinks
       after bright light ([[Shaders]]). Optional.
@@ -715,8 +840,6 @@ whether the look stays.
 - [ ] Sink ducky: assign a **clang** clip, and make it a noise event once
       [[Noise]] exists. Course difficulty is being tuned by hand.
 - [ ] More minigames — lightbulb, fireplace, sweeping ([[Tasks]])
-- [ ] Set **Player Layers** on both door prefabs — it defaults to Everything,
-      so the close-push currently sweeps the monster too ([[House Layout]])
 - [ ] Verify the monster stays hidden behind overhead art while the local
       player is inside a faded region ([[House Layout]])
 - [ ] Decide the real catch penalty once mechanics are fleshed out

@@ -14,8 +14,9 @@ see [[Scope Plan]] for what lands when.
 7. When **all tasks are done**, the entrance unlocks
 8. Players **escape through the entrance** — that is the win
 
-Lose condition: caught. What "caught" costs is still undecided — see
-[[Player]].
+Lose condition: **everyone captured.** A caught player is dragged to the
+backyard and can be rescued by teammates before a timer runs out — see
+[[Capture and Rescue]] (planned 2026-11-17).
 
 ## Finding tasks — deliberately not marked
 
@@ -62,25 +63,32 @@ This is what makes the loop tense rather than parallel: you are not just
 avoiding the monster while doing tasks, **the tasks are what summon it.**
 Speed becomes a real tradeoff against safety.
 
-**Not decided whether noise is used at all.** It is one option for coupling
+**Leaning yes (2026-11-17):** three planned items depend on noise
+(sneakers, the noise machine, the speed potion — [[Items]]). Formally still
+**not decided whether noise is used at all.** It is one option for coupling
 the monster to the task loop, not a commitment. See [[Monster AI]].
 
-## Escaping a chase — later
+## Escaping a chase
 
 Players need ways to break line of sight or slow the monster:
 
-- **Closing / opening doors** — block the path, buy seconds
-- Other options TBD
-
-Deliberately deferred. Chase counterplay only matters once tasks and noise
-exist to trigger chases.
+- **Closing / opening doors** — block the path, buy seconds (built)
+- **The alert pause** — the monster stops on spotting you (built)
+- **One long loop** through the ground floor ([[House Layout]]) — a chase
+  can end without a capture, but not by running tight circles
+- **Hiding spots** — Outlast-style, sparse, mostly in dead ends; seen going
+  in means pulled out ([[Capture and Rescue]], planned)
 
 ## What this needs, roughly in order
 
 - [ ] Interactable object base + proximity popup ([[Tasks]])
 - [ ] One real minigame — the typewriter is the reference
 - [ ] HUD to-do list, networked so everyone sees shared progress
-- [ ] Multiple rooms that read as their function ([[House Layout]])
+- [ ] Multiple rooms that read as their function ([[House Layout]]) —
+      layout planned 2026-11-17
+- [ ] A\* pathfinding, so the monster can follow through the house
+- [ ] Hiding spots ([[Capture and Rescue]])
+- [ ] Capture → drag to the backyard → rescue ([[Capture and Rescue]])
 - [ ] Noise emission from tasks, monster attraction ([[Monster AI]])
 - [ ] Locked entrance that unlocks on completion
 - [ ] Time limit

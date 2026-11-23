@@ -1,7 +1,8 @@
 # Handoff
 
 **Read this first in a new session.** Written 2026-10-17 at the end of a long
-run of work (2026-09-26 → 2026-10-17). It says where everything stands and
+run of work (2026-09-26 → 2026-10-17); updated 2026-11-14 after the next
+(monster animation and alert, dev skip, polish). It says where everything stands and
 what to watch for; the detail lives in the pages it links.
 
 Then read [[Progress Log]] (newest entries are at the bottom, above `## Next`)
@@ -17,6 +18,13 @@ pans, so it reads as one continuous shot. [[Session Flow]]
 **Character screen** opens with Mr. Magee — players' boss, founder of
 Oddjob Inc. — phoning to ask your name and look. Reusable dialogue system
 built for it. [[Dialogue]]
+
+**Monster** patrols, stops on spotting you to play an **alert** (2.4 s —
+the player's moment to react, and a chance to duck out of sight), then
+chases. Animated in four directions: idle, walk, run. [[Monster AI]]
+
+**Dev skip for playtesting:** Q in the menu or character screen hosts and
+loads the van; Q in the van loads the house. [[Session Flow]]
 
 **Two real minigames**: dish stack and the sink ducky (hook on a string,
 pendulum physics, A/D). Both on off-screen physics stages filmed into 64×64
@@ -39,14 +47,16 @@ odd job, sent to a haunted house.
 
 ## Uncommitted when this was written
 
-Dialogue system, phone call, CameraPan cued entry and Slide Ui, character
-scene changes, button animator controllers, a new network prefab list.
-Suggested (Nick types git commands himself):
+Everything since `5416057` (the dialogue commit): monster animation and
+alert, DevSkip, the VHS clock, the cursor fix, the character fade, the van
+code text, name input art, the `Footsteps` refactor, door open-leaf
+blockers, the transport-failure handling, the house plan, and these docs. Suggested (Nick types git
+commands himself):
 
 ```
 git status
 git add -A
-git commit -m "added dialogue system and mr magee phone call on character screen"
+git commit -m "added monster animations with alert state, dev skip, vhs and cursor fixes"
 ```
 
 ## Watch out
@@ -58,7 +68,20 @@ git commit -m "added dialogue system and mr magee phone call on character screen
   prefab, check it landed in the list the NetworkManager actually uses, or it
   will fail to spawn with "not registered". Worth consolidating to one.
 - **Not explicitly confirmed:** UI button clicks and the flashlight click
-  sound (built, wired, no confirmation yet).
+  sound; and from 2026-11-10, the VHS carrying across cuts, the cursor
+  flash fix, the character fade before the outro, the dev skip, and the van
+  code scrolling in (all built and set up in the saved files).
+- **The monster's alert and idle are the same clip** (`look_around`). Alert
+  Duration on MonsterAI must cover whatever alert clip it plays, or only the
+  first frame shows.
+- **The monster's controller is `MonsterBase`** under
+  `Monster.overrideController`. New monster states go in MonsterBase — an
+  override cannot add states. The player's `P1.controller` is separate.
+- **The Character Canvas is saved as World Space** (Plane Distance 100),
+  while [[UI]] says every menu canvas is Screen Space - Camera. It works;
+  unclear whether it is deliberate. Check before changing either.
+- An old, **disabled UI `CodeText`** is still under the Van's Canvas; the
+  live one is the world-space CodeText. Safe to delete.
 - **Sink ducky has no clang clip** assigned.
 - **VhsController is one object per scene**, not one persistent one
   ([[Shaders]] records this). Never add a second in a scene.
@@ -69,14 +92,23 @@ git commit -m "added dialogue system and mr magee phone call on character screen
 
 From `## Next` in [[Progress Log]]:
 
-1. **Noise system** — the monster cannot hear; tasks are not yet dangerous.
-   The highest-value gameplay work left, and networking-heavy (server-side
-   events feeding host-authoritative AI) — the project's actual point.
-2. Free a task when its occupant disconnects (`ServerReleaseIfOccupiedBy`).
-3. A way back to the menu from the van / house; host leaving ends it for all.
-4. Door prefabs' Player Layers default to Everything (close-push hits the
-   monster).
-5. More minigames, more sounds, van art.
+**The house is planned (2026-11-17)** — nine rooms, one long loop, the
+backyard as a capture spot — with capture-and-rescue and hiding spots
+decided. See [[House Layout]] and [[Capture and Rescue]].
+
+1. **Block out the planned house** in plain tiles; walk it with the dev skip.
+2. **A\* pathfinding** — the loop is useless without it.
+3. **Hiding spots**, then **capture → drag → rescue** — dragging is
+   networking-heavy (the server takes over a player's position).
+4. **Noise system** — tasks summon the monster. The Alert state is a ready
+   pattern for Investigate: a timed, replicated state the animator reads.
+5. Free a task when its occupant disconnects (`ServerReleaseIfOccupiedBy`);
+   a way back to the menu from the van / house.
+6. More minigames, more sounds, van art.
+
+**Turn on Run In Background** (Player settings) if it is still off —
+without it, switching windows kills the Relay session. **On campus Wi-Fi,
+sessions drop anyway** — playtest on a phone hotspot ([[Networking]]).
 
 [[Scope Plan]] is staged v1–v4; v1 and v2 are done. Do not jump to v3
 (procedural house) without deciding to.
@@ -114,3 +146,7 @@ From `## Next` in [[Progress Log]]:
 | A sound cut off by a scene change | Play it from the persistent object (`PersistentSfx`, `UISounds`) |
 | Animation delays | Has Exit Time on a transition |
 | Light does nothing to sprites | `Light` instead of `Light 2D` |
+| Animation stuck on its first frame | Any State transition with Can Transition To Self on; or code leaves the state before frame 2 (Alert Duration) |
+| Something restarts at every scene cut | Unity's `_Time` / `timeSinceLevelLoad` resets on load — use your own clock |
+| System cursor flashes between scenes | Anything setting `Cursor.visible = true` — `SoftwareCursor` owns it |
+| A sprite's Order in Layer "ignored" | Code sets it at runtime (the flashlight does) |

@@ -144,6 +144,8 @@ Enforced in two places on purpose:
 - `FixedUpdate` — **server** zeroes velocity regardless. A modified client
   that ignores its own caught flag still cannot move.
 
+**Planned (2026-11-17): capture and rescue** — dragged to the backyard,
+freed by teammates. See [[Capture and Rescue]]. Until that is built:
 **What being caught leads to is deliberately undecided.** Respawn, spectator,
 and downed-and-revivable all build on this same flag — see the open question
 in [[Monster AI]]. Decide once more mechanics are fleshed out.

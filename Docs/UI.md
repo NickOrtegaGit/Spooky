@@ -57,6 +57,24 @@ The click sound needs nothing — `UISounds` hooks every Button (see [[Audio]]).
 Keys that cycle the character arrows do not press the button, so they do not
 play its animation.
 
+## Text fields with custom art
+
+The name input's art (`name_input.aseprite`, 2026-11-10) is the Image on
+`NameInput`, like a button's. Image Type **Simple** unless the sprite has
+9-slice borders; size at 3× the art. Fit the text inside the border with
+the **Text Area** child's Left / Right / Top / Bottom. For states, **Sprite
+Swap** is enough — no click animation to justify Animation — and unlike a
+button, keep Navigation on: "Selected" while typing is the point.
+
+## UI that belongs to the world
+
+Text that is part of a scene, not a screen — the join code painted on the
+van — is a **world-space TextMeshPro** (not TextMeshProUGUI), placed in the
+scene like the seat name labels. It scrolls with the world on a pan, sits on
+the art's pixel grid and gets the VHS look; set its order above the sprite
+it is painted on (TextMeshPro → Extra Settings). A canvas cannot do this:
+it is attached to the screen and only fades in once the camera arrives.
+
 ## The cursor
 
 `SoftwareCursor` on the persistent NetworkManager object draws the cursor as
@@ -73,6 +91,10 @@ the OS over the finished frame and can never get the VHS effect.
   top-left. Bigger click areas come from the buttons (Raycast Padding), not
   the cursor.
 - Can trail the hand by a frame; unnoticeable in menus.
+- **`SoftwareCursor` owns the system cursor's visibility.** `CursorControl`
+  only locks and unlocks; while a software cursor exists, unlocking leaves
+  the system cursor hidden. Turning it on in `Unlock()` flashed it over the
+  custom one for a frame at every scene load (fixed 2026-11-10).
 
 ## Main menu intro
 

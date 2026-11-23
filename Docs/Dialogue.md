@@ -24,7 +24,7 @@ scene loads — camera parked in the dark (CameraPan cued entry)
 -> ringtone (Ring Count times) -> pick-up -> intro lines -> box closes
 -> camera pans the screen in (from above: cued entry FromBelow)
 ... name and look ...
--> Continue -> outro lines -> hang-up -> box closes
+-> Continue -> screen fades out -> outro lines -> hang-up -> box closes
 -> engine, pan, connect, van — unchanged
 ```
 
@@ -35,6 +35,10 @@ name and skin fields an in-world reason — he needs reminding.
   is not focused until the screen has appeared — otherwise E to advance types
   an "e" into it.
 - A retried Continue after a failed connection skips the outro.
+- The character screen fades out (**Screen** slot, 0.4 s) before the outro,
+  so it is not sitting there while he talks, and comes back on a failed
+  connection. The slot is a CanvasGroup on `Screen`, **not** the Canvas's:
+  CameraPan resets that one to alpha 1 whenever it pans in Slide Ui mode.
 - **The box lives on its own canvas.** The character screen's canvas is
   hidden until the camera pans in, and the box has to be visible before that.
 
