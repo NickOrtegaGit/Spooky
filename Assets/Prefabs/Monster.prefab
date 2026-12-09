@@ -19,6 +19,7 @@ GameObject:
   - component: {fileID: 6794998104211267190}
   - component: {fileID: 6778723552912994458}
   - component: {fileID: 5646797974542079225}
+  - component: {fileID: 1417040716417971280}
   m_Layer: 0
   m_Name: Monster
   m_TagString: Untagged
@@ -88,9 +89,9 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 101
+  m_SortingOrder: 100
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -8248435994727760829, guid: b8aab2108792d465db88ea2ec73a8b92, type: 3}
+  m_Sprite: {fileID: 8435022962579388684, guid: c33898a1e71664e13af14e33bf7fbb8a, type: 3}
   m_Color: {r: 0.9245283, g: 0.16135636, b: 0.16135636, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -99,7 +100,7 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_SpriteSortPoint: 0
+  m_SpriteSortPoint: 1
 --- !u!50 &4260896753960144325
 Rigidbody2D:
   serializedVersion: 5
@@ -161,17 +162,17 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: -1}
+  m_Offset: {x: 0, y: 0.9}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0.5, y: 0.5}
+    pivot: {x: 0.35483867, y: -0.14583334}
     oldSize: {x: 1.9375, y: 3}
     newSize: {x: 1.0625, y: 3}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 1, y: 1}
+  m_Size: {x: 0.8, y: 0.8}
   m_EdgeRadius: 0
 --- !u!114 &3079549907627422756
 MonoBehaviour:
@@ -192,7 +193,7 @@ MonoBehaviour:
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
@@ -214,7 +215,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MonsterAI
   ShowTopMostFoldoutHeaderGroup: 1
   patrolSpeed: 2
-  chaseSpeed: 4
+  chaseSpeed: 5
   waypointTolerance: 0.2
   detectionRadius: 2.5
   loseInterestRadius: 8
@@ -222,6 +223,16 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   alertDuration: 2.4
+  searchOvershoot: 1.5
+  searchReach: 0.4
+  searchGiveUpSeconds: 6
+  pullOutReach: 1
+  pullOutGiveUpSeconds: 15
+  doorProbeDistance: 0.6
+  doorPauseSeconds: 0.5
+  doorLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!114 &7325126795925369150
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -352,5 +363,18 @@ CircleCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: -0.25}
+  m_Offset: {x: 0, y: 0.9}
   m_Radius: 1
+--- !u!114 &1417040716417971280
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7187379068760435509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e74804a22c254791924318a1917d17f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::YSort
+  order: 100

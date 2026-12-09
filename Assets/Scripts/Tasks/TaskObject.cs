@@ -84,7 +84,16 @@ public class TaskObject : Interactable
     [Rpc(SendTo.Server)]
     public void ReportCompleteServerRpc()
     {
-        if (isComplete.Value) return;
+        ServerComplete();
+    }
+
+    /// <summary>
+    /// Server only. Marks the task done and counts it — for tasks that finish
+    /// on the host, like a fetch quest, rather than in a minigame.
+    /// </summary>
+    protected void ServerComplete()
+    {
+        if (!IsServer || isComplete.Value) return;
 
         isComplete.Value = true;
         occupantClientId.Value = ulong.MaxValue;

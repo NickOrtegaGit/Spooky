@@ -42,6 +42,9 @@ public class RoomOcclusionFeature : ScriptableRendererFeature
         // so masking them would black them out entirely.
         if (renderingData.cameraData.camera.targetTexture != null) return;
 
+        // A jumpscare fills the screen; masking would cut holes in it.
+        if (JumpscarePanel.IsShowing) return;
+
         // Nothing to mask until a room is current.
         if (RoomTracker.Instance == null || RoomTracker.Instance.CurrentRoom == null) return;
 

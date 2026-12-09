@@ -96,15 +96,16 @@ From `## Next` in [[Progress Log]]:
 backyard as a capture spot — with capture-and-rescue and hiding spots
 decided. See [[House Layout]] and [[Capture and Rescue]].
 
-1. **Block out the planned house** in plain tiles; walk it with the dev skip.
-2. **A\* pathfinding** — the loop is useless without it.
-3. **Hiding spots**, then **capture → drag → rescue** — dragging is
-   networking-heavy (the server takes over a player's position).
-4. **Noise system** — tasks summon the monster. The Alert state is a ready
-   pattern for Investigate: a timed, replicated state the animator reads.
-5. Free a task when its occupant disconnects (`ServerReleaseIfOccupiedBy`);
+The house is blocked out and **A\* works** (2026-11-24) — see the latest
+[[Progress Log]] entry.
+
+1. **Hiding spots** — Nick is writing the rules and layout first. Then
+   **capture → drag → rescue** — dragging is networking-heavy (the server takes over a player's position).
+2. **Investigate state** (go to last seen), then the **Noise system** —
+   tasks summon the monster. The Alert state is a ready pattern for Investigate: a timed, replicated state the animator reads.
+3. Free a task when its occupant disconnects (`ServerReleaseIfOccupiedBy`);
    a way back to the menu from the van / house.
-6. More minigames, more sounds, van art.
+4. More minigames, more sounds, van art.
 
 **Turn on Run In Background** (Player settings) if it is still off —
 without it, switching windows kills the Relay session. **On campus Wi-Fi,

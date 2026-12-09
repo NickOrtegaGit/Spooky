@@ -15,6 +15,9 @@ one object in one slot with one action.
 - **Swap on pickup.** Picking up a new item while holding one **drops the old
   one** and equips the new. No "inventory full" state to communicate.
 - A **caught** player drops what they are carrying. See [[Player]].
+- **Hiding drops it too** (2026-12-08): getting into a hiding spot leaves the
+  item at your feet, outside the spot (`PlayerItemSlot.ServerDropAtFeet`).
+  Nothing comes in with you — including the flashlight.
 - Items can be dropped and **picked up by anyone**, including teammates.
 
 ## Controls (placeholder bindings)

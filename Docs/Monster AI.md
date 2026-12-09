@@ -81,16 +81,79 @@ separate from the solid `BoxCollider2D` that stops it at walls — resizing
 that would get it stuck in doorways. Touching the box still catches, so the
 circle only ever widens the range.
 
-## Pathfinding — deliberately deferred, now next
+## Pathfinding — A\* (2026-11-23, built, not yet confirmed)
 
 **The planned house ([[House Layout]], 2026-11-17) has a six-room loop**, so
-A\* is no longer deferrable: `DirectPathfinder` sticks on the first wall
+A\* stopped being deferrable: `DirectPathfinder` sticks on the first wall
 between rooms, and the loop's point is that the monster can come round
-either way. Build it on the blocked-out house.
+either way.
+
+- **`NavGrid`** (scene object in the house) — one cell per tile. Walkable =
+  has a tile on a **floor tilemap** and nothing on the **blockers** layers
+  (Walls; later an Obstacles layer for props) overlaps an **agent-size**
+  square (0.9). Built once on first use (`Physics2D.OverlapBox` per cell —
+  the Walls composite is *Polygons*, so solid inside). A\* is 8-way with
+  octile distance, **no corner cutting**, a binary heap, and stamped scratch
+  arrays so a search costs only what it visits.
+- **`AStarPathfinder : IPathfinder`** — keeps its path; searches again when
+  the target moves a cell (at most every 0.2 s) or the path is 1 s old.
+  Each step it aims at the **furthest path point in a clear straight line**
+  (box cast, up to 8 ahead), so it cuts across rooms instead of
+  staircasing. No route → straight at the target (the old behavior).
+- **Planned for the feet**, not the pivot: the monster's solid box sits a
+  unit below its pivot, and that is what has to fit a doorway. Waypoints
+  still mark where the pivot stands; MonsterAI converts. A waypoint the feet
+  cannot stand on logs a warning at spawn — it would stall the patrol.
+- **Props** (dog, tree, doghouse — 2026-11-24): solid colliders on an
+  **Obstacles** layer, added to NavGrid's **Blockers** next to Walls, then
+  NavGrid → Rebuild. Nothing per prop beyond the layer. The grid is built
+  once, so a prop that moves at runtime is not tracked.
+- **Doors** (below) are not blockers: doorways are walkable.
+- **Doorway points (2026-11-23):** the shortcut skimmed door-frame corners
+  (about 5 cm of clearance) and the monster stuck on them. Where a path
+  crosses a door (`Door.All`, the collider's bounds), the points in the
+  doorway are replaced by two **fixed** ones, 0.7 beyond each edge along the
+  way through; the shortcut may aim at them but never past. Skipped when
+  already lined up in the doorway's lane (no turning back on a re-plan
+  mid-doorway), when the point is off the grid, or when the target is
+  standing in the doorway. Yellow squares in the Monster's gizmo.
+- **On the marker line:** first version centered on the door's collider —
+  a side door's runs 3 tiles up the wall, so the line went through solid
+  wall above the gap and the monster pinned itself there. Now the line
+  across the doorway comes from the door's **Markers tile** (DoorSpawner
+  hands it to `Door.SetMarker`); a hand-placed door falls back to the
+  middle of the open cells. If the straight line through would touch a
+  wall, the door gets no fixed points and the plain grid route is used.
+- **Gizmos:** select NavGrid for walkable (green) / blocked floor (red)
+  cells, even outside play mode (right-click → Rebuild after editing walls).
+  Select the Monster in play for its route (red) and current aim (white).
+
+Not solved by A\*: **chase still ends the moment line of sight breaks**, so
+the monster will not follow a player round a corner. A "go to last seen
+position" (investigate) state is the natural next step.
 
 
-Currently `DirectPathfinder`: walk straight at the target. Correct in one
-open room, wrong as soon as the house has concave geometry.
+### Doors — decided 2026-11-23
+
+A\* treats doorways as walkable; the monster deals with a closed door when
+it reaches it, **the same way players do**:
+
+- **Patrol (walking):** opens it normally.
+- **Chase (running):** bursts it open — the thud. Rare mid-chase (the player
+  usually left it open), but it rewards **closing a door behind you**.
+- **Built 2026-11-23:** `Door.ServerOpenFrom(position, burst)` — the swing
+  side now comes from a position, so a player and the monster share one
+  path. MonsterAI probes a body-sized box `doorProbeDistance` (0.6) ahead
+  of its feet; patrol opens and waits `doorPauseSeconds` (0.5), chase
+  bursts without stopping. It never closes doors — an open door is a clue.
+- The swing side only matters for **UpDown** doors; the LeftRight door now
+  opens both ways the same for visibility.
+- **A door shut on the monster** pushes it clear like a player
+  (`MonsterAI.ServerPushClearOf`), or it would be trapped in the collider.
+
+Before 2026-11-23, `DirectPathfinder`: walk straight at the target. Correct
+in one open room, wrong as soon as the house has concave geometry. Still the
+fallback when the scene has no NavGrid.
 
 **A\* is a swap-in, not a rewrite**, because movement goes through
 `IPathfinder.GetNextStep()` — the single place direction is computed. Adding

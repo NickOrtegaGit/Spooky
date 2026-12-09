@@ -15,6 +15,7 @@ public class VhsController : MonoBehaviour
 {
     private static readonly int StrengthId = Shader.PropertyToID("_Strength");
     private static readonly int TimeId = Shader.PropertyToID("_VhsTime");
+    private static readonly int WobbleId = Shader.PropertyToID("_WobbleAmount");
 
     // Each scene has its own controller, so the last strength is carried
     // across the cut — the new one picks up where the old one left off.
@@ -47,6 +48,15 @@ public class VhsController : MonoBehaviour
     [Tooltip("Added while the local player is in a task panel.")]
     [SerializeField, Range(0f, 1f)] private float taskStrength = 0.35f;
 
+    [Header("Jumpscare")]
+    [Tooltip("Held while a jumpscare is on screen — no easing in, it hits " +
+             "with the scare.")]
+    [SerializeField, Range(0f, 1f)] private float jumpscareStrength = 1f;
+    [Tooltip("The tape wobble during a jumpscare: the heavier, blurrier " +
+             "look the house was toned down from (0.006). Back to the " +
+             "material's own value when it ends.")]
+    [SerializeField, Range(0f, 0.05f)] private float jumpscareWobble = 0.006f;
+
     [Header("Response")]
     [Tooltip("Seconds to ease toward a new strength. 0 snaps.")]
     [SerializeField] private float smoothing = 0.4f;
@@ -60,6 +70,7 @@ public class VhsController : MonoBehaviour
     private PlayerState localPlayerState;
     private Transform monster;
     private float current;
+    private float restWobble = -1f;   // the material's wobble while a scare overrides it
 
     /// <summary>What the effect is actually at right now. Read-only, for debugging.</summary>
     public float CurrentStrength => current;
@@ -75,6 +86,7 @@ public class VhsController : MonoBehaviour
         carriedStrength = current;
 
         // Leave the material clean — it is an asset, so edits persist.
+        SetScareWobble(false);
         Apply(0f);
     }
 
@@ -84,9 +96,15 @@ public class VhsController : MonoBehaviour
         // rolling if timeScale is ever paused.
         Shader.SetGlobalFloat(TimeId, Time.unscaledTime);
 
+        bool scare = JumpscarePanel.IsShowing && !overrideStrength;
+        SetScareWobble(scare);
+
         float target = overrideStrength ? overrideValue : ComputeTarget();
 
-        current = smoothing > 0f
+        // A scare snaps straight to full; easing would soften the hit. After
+        // it, the usual smoothing brings it back down.
+        if (scare) current = Mathf.Max(target, jumpscareStrength);
+        else current = smoothing > 0f
             ? Mathf.Lerp(current, target, 1f - Mathf.Exp(-Time.deltaTime / smoothing))
             : target;
 
@@ -157,6 +175,26 @@ public class VhsController : MonoBehaviour
         {
             var ai = FindFirstObjectByType<MonsterAI>();
             if (ai != null) monster = ai.transform;
+        }
+    }
+
+    /// <summary>
+    /// Swaps the material's wobble for the jumpscare's, and puts it back.
+    /// The material is an asset, so the original is remembered, not lost.
+    /// </summary>
+    private void SetScareWobble(bool on)
+    {
+        if (vhsMaterial == null) return;
+
+        if (on && restWobble < 0f)
+        {
+            restWobble = vhsMaterial.GetFloat(WobbleId);
+            vhsMaterial.SetFloat(WobbleId, jumpscareWobble);
+        }
+        else if (!on && restWobble >= 0f)
+        {
+            vhsMaterial.SetFloat(WobbleId, restWobble);
+            restWobble = -1f;
         }
     }
 

@@ -39,6 +39,7 @@ public class RoomTracker : MonoBehaviour
     [SerializeField] private bool logRoomChanges = false;
 
     private Transform localPlayer;
+    private Transform focus;
     private Room currentRoom;
     private Room previousRoom;
 
@@ -64,6 +65,14 @@ public class RoomTracker : MonoBehaviour
 
     /// <summary>0 at the moment of crossing, 1 once the old room is fully gone.</summary>
     public float TransitionProgress { get; private set; } = 1f;
+
+    /// <summary>
+    /// Track this instead of the local player until set back to null — the
+    /// root trail's head, so rooms are revealed as the camera follows it.
+    /// The same sticky rules apply, so it moves room to room via doorways
+    /// like a player would.
+    /// </summary>
+    public void SetFocus(Transform target) => focus = target;
 
     /// <summary>Raised when the local player becomes fully inside a different room.</summary>
     public event System.Action<Room> RoomChanged;
@@ -94,9 +103,10 @@ public class RoomTracker : MonoBehaviour
     private void Update()
     {
         ResolveLocalPlayer();
-        if (localPlayer == null) return;
+        Transform tracked = focus != null ? focus : localPlayer;
+        if (tracked == null) return;
 
-        Vector2 point = localPlayer.position;
+        Vector2 point = tracked.position;
 
         // Sticky: while the player is still inside the current room — including
         // where it overlaps a neighbour — it stays current. Only once they are
@@ -168,7 +178,8 @@ public class RoomTracker : MonoBehaviour
         roomMeshes.Clear();
     }
 
-    private Room RoomAt(Vector2 point)
+    /// <summary>The first room containing the point, or null. Not sticky — callers keep their own.</summary>
+    public Room RoomAt(Vector2 point)
     {
         foreach (Room room in rooms)
         {

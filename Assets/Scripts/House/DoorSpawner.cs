@@ -79,7 +79,14 @@ public class DoorSpawner : MonoBehaviour
             Vector3 position = tilemap.GetCellCenterWorld(cell) + (Vector3)doorTile.LeafOffset;
 
             GameObject door = Instantiate(prefab, position, Quaternion.identity);
+
             door.GetComponent<NetworkObject>().Spawn();
+
+            // The doorway's center line: the monster paths through on it, and
+            // every client cuts the monster off at it. After Spawn — a
+            // NetworkVariable written before spawning has nowhere to go.
+            var doorComponent = door.GetComponent<Door>();
+            if (doorComponent != null) doorComponent.SetMarker(tilemap.GetCellCenterWorld(cell));
             spawned++;
         }
 

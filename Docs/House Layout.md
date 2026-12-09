@@ -189,6 +189,28 @@ inside *no* room — a doorway, a seam between polygons — keeps the last one.
 Without that, gaps flicker. "Inside" is the player's position point (the
 pivot), not their whole collider.
 
+**The monster is cut at doorways (2026-11-23, built, not yet confirmed).**
+Occlusion alone left it visible over the wall as it went through a doorway
+(polygons include walls and overlap). `MonsterRoomMask` (on the RoomTracker
+object) gives the monster a tighter cut: a **SpriteMask** shaped like your
+room's polygon with the **far side of each doorway erased**, and the
+monster's sprites set to *Visible Inside Mask*. Walking out, the part past
+the doorway line disappears while the rest stays — it walks out of view.
+Per pixel, not a fade: a whole-body fade was tried and dropped the same day,
+because the monster could pop in at full size right next to you.
+
+- The doorway line is the wall-gap cell found near the door's **marker**
+  (now replicated, `Door.Marker`); side doors' markers sit in the gap,
+  up-down doors' a row above it.
+- A doorway leading **up** out of your room cuts a monster's height (3)
+  past the line, so a monster under a north door keeps its head; walking
+  out, it goes head first as its feet cross. Side-door cuts reach a
+  monster's height up for the same reason.
+- Masks are built per room on first entry (4 px per unit) and rebuilt when
+  doors or their markers arrive. During a room cross-fade the previous
+  room's mask stays on too. No room → no mask, or the monster is invisible.
+- Local per client. Footsteps are separate, so you still hear it go.
+
 **Crossing cross-fades.** Both rooms are stencilled for `transitionSeconds`
 while the old one blacks out, so the screen never blinks between them.
 
@@ -208,11 +230,43 @@ Gotchas:
 
 Wall tops and anything else that should draw over the player live on their own
 tilemap: no colliders, sorted above the player. `OverheadFader` fades them
-tile by tile in an ellipse around the **local player only** — the monster must
-stay concealed behind overhead art or hiding places stop working. It takes a
-list, so several overhead layers can share one fader.
+tile by tile in an ellipse around the **local player** and — since
+2026-11-23, **Reveal Monster** — the **monster** (a taller ellipse, from
+`MonsterAI.All`, which every client keeps). Originally the monster was left
+out so it stayed concealed behind overhead art; room occlusion now hides it
+outside your room, and watching it vanish under a doorway's wall top read
+wrong. Turn Reveal Monster off if it ever spoils a hiding spot. Where the
+two ellipses overlap a tile takes the deeper fade. Remote players are still
+left out. It takes a list, so several overhead layers can share one fader.
+
+**UpDown door leaves fade too** (2026-11-23, **Fade Up Down Doors**). A
+door in a horizontal wall stands up like the wall top, so it stayed solid
+in the middle of a faded wall. The fader walks `Door.All` and fades each
+UpDown leaf's `SpriteRenderer.color` with the same ellipses, curve and
+timing as the tiles. The leaf is one sprite, so it fades as a whole, judged
+by its nearest point to the ellipse center (it is tall; a center would be
+too far away). LeftRight doors are left alone. **Only from behind:** a
+door fades only for someone whose feet are above the doorway's line (the
+closed collider's center), like the wall tops — standing in front of it,
+it hides nothing, and fading it there looked wrong.
 
 Purely local presentation. Nothing replicates.
+
+### Room hide zones (2026-11-23)
+
+Rooms overlap where one room's wall top hangs over another's floor — the
+library's north wall over middle_room's bottom-left corner. middle_room's
+polygon must keep that floor (it is walkable), so the occlusion shows the
+library's wall art from inside middle_room, which looks wrong.
+
+`RoomHideZone`, on a **child of the Room**, with its own PolygonCollider2D
+traced over the offending tiles: while the local player's current room is
+that Room, every tile on its **Layers** (e.g. OverheadLow) whose center is
+in the polygon is set to alpha 0. Leave the room and they come back. The
+collider is only an editable shape — switched off at runtime, so it never
+affects physics or room tracking. OverheadFader checks
+`RoomHideZone.IsHidden` so its fade never brings a hidden tile back.
+Orange outline in the Scene view. Local only.
 
 ### Gotcha: animated sprites drift unless the frames are uniform
 

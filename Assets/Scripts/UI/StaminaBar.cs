@@ -37,6 +37,7 @@ public class StaminaBar : MonoBehaviour
 
     private NetworkBehaviour owner;
     private PlayerStamina stamina;
+    private PlayerState state;
     private float fillWidth;
     private float alpha;
     private float hideAtTime;
@@ -45,6 +46,7 @@ public class StaminaBar : MonoBehaviour
     {
         stamina = GetComponentInParent<PlayerStamina>();
         owner = stamina;
+        state = GetComponentInParent<PlayerState>();
 
         // Remember the authored width so the fill can scale against it.
         if (fill != null) fillWidth = fill.transform.localScale.x;
@@ -60,6 +62,17 @@ public class StaminaBar : MonoBehaviour
         if (stamina == null || owner == null || !owner.IsOwner)
         {
             alpha = 0f;
+            ApplyAlpha();
+            return;
+        }
+
+        // Caught, hanging or dead: no running to be done, and the player is
+        // not where the bar is — gone at once, not faded, so it does not
+        // hang over the spot they were taken from.
+        if (state != null && state.IsCaught)
+        {
+            alpha = 0f;
+            hideAtTime = 0f;
             ApplyAlpha();
             return;
         }

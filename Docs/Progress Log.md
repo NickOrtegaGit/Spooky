@@ -1,6 +1,77 @@
 # Progress Log
 
-Oldest first — the newest entries are at the bottom, just above `## Next`.
+Oldest first — the newest entries are at the bottom, just above `## 2026-11-17 → 2026-11-24 — A\* pathfinding, the backyard, visibility polish
+
+**Confirmed in play:** A\* (the monster walks the house and around the
+tree), the monster's collider fix, moonlight in the backyard, room hide
+zones, props as NavGrid obstacles, the hotspot connection.
+
+### Monster
+
+- **A\* pathfinding** — `NavGrid` (one cell per floor tile; blocked by the
+  **Blockers** layers, now Walls + **Obstacles**) and `AStarPathfinder`
+  (8-way, no corner cutting, re-plans on target move, straight-line
+  shortcuts by box cast). Planned for the **feet**, not the pivot. See
+  [[Monster AI]].
+- **Doorway points** — fixed points either side of each doorway, on the
+  door's **Markers tile** line, so it walks through square instead of
+  clipping the frame. `Door.Marker` now replicates (set after Spawn).
+- **Doors, like players** — patrol opens and pauses 0.5 s; chase bursts.
+  Never closes doors. A door shut on it pushes it clear.
+- **Props** (dog, tree, doghouse) on an **Obstacles** layer the NavGrid
+  blocks on; the monster paths around them.
+- **Overhead fade around the monster** too (OverheadFader, Reveal Monster),
+  so it does not vanish under a doorway's wall top.
+- **Doorway masking** (`MonsterRoomMask`, on RoomTracker) — a SpriteMask of
+  your room with the far side of each doorway cut away; the monster is
+  drawn only inside it, so it walks out of view at the doorway line
+  instead of popping. A whole-body fade was built and dropped as unfair (a
+  sudden meeting with an invisible monster). *Not yet confirmed.*
+
+### House and visuals
+
+- **Moonlight** — a Freeform Light2D matching the backyard polygon, its
+  intensity drifting with Perlin noise on the server clock (`SharedClock`)
+  so every client sees the same clouds. Then darkened, with **lamps**
+  (`LampFlicker`). See [[Shaders]].
+- **`YSort`** — one component for Y-sorted props (dog, tree): sort point
+  Pivot, or a SortingGroup for multi-sprite objects. Needs the Renderer2D's
+  Transparency Sort Mode on Custom Axis (0, 1, 0).
+- **UpDown door leaves fade** with the overhead tiles — only for someone
+  behind the door (feet above the doorway line), like the wall tops.
+- **Room hide zones** (`RoomHideZone`) — hide chosen tile layers inside a
+  polygon while you are in one room. Fixes the library's wall top showing
+  in middle_room's corner, where the floor really does continue under it.
+- **Sticky rooms** — the current room stays until you are out of its
+  polygon, not just into another's.
+
+### Problems hit, and fixes
+
+- **Disconnects** — Run In Background was off; after that, **UCF campus
+  Wi-Fi** still dropped Relay sessions (a hotspot is fine). Added a
+  WebSocket (wss, TCP 443) toggle and better transport logging.
+  Backburnered. See [[Networking]].
+- **PSD importer "Unable to resolve reference 'x'"** — a corrupt cached
+  DLL; close Unity and delete `Library/ScriptAssemblies/Unity.2D.Psdimporter.Editor.*`.
+- **"Cannot save to invalid folder"** for a tile palette — the target
+  folder did not exist under Assets.
+- **Moonlight invisible** — the Light2D was a Spot of radius 1. Freeform,
+  then Match Room Shape.
+- **Y-sort did nothing** — the renderer's sort mode was still Default.
+- **The monster stuck on door corners** — the path shortcut left ~5 cm of
+  clearance. Then it pinned against the wall *above* a side door: the
+  doorway line came from the door collider, which runs 3 tiles up the wall.
+  Fixed by centering on the Markers tile (Nick's idea). Two side doors had a
+  stray wall tile in the doorway's top cell, at (24, −3) and (44, 2).
+- **The monster's collider looked too low in game** — the prefab's default
+  sprite (`monsterv1`) has a center pivot, the animation frames
+  (`monsterv1 1`) a bottom one. Put an animation frame on the prefab and
+  re-fit the colliders.
+- **A neighbour's wall in a room's corner** — not a room-priority problem
+  (the current room already wins); the wall art overhangs this room's
+  floor. Hide zones, not a smaller polygon.
+
+## Next`.
 
 ## 2026-09-11 — v1 networking foundation working
 
@@ -811,11 +882,13 @@ Also built this stretch, compiled, **not yet confirmed in play**:
 
 ## Next
 
-- [ ] **Block out the planned house** in plain tiles ([[House Layout]]);
-      walk it with the dev skip
-- [ ] **A\* pathfinding** — the loop needs it ([[Monster AI]])
-- [ ] **Hiding spots**, then **capture → drag → rescue**
-      ([[Capture and Rescue]])
+- [ ] **Hiding spots** — code built 2026-11-24 (`HidingSpot`), Nick
+      drawing the art; confirm in play. Then
+      **capture → drag → rescue** ([[Capture and Rescue]])
+- [ ] **Investigate state** — chase still ends the moment sight breaks; go
+      to the last seen position. Noise reuses it ([[Monster AI]])
+- [ ] Confirm in play: MonsterRoomMask doorway cuts (each door, both ways),
+      the UpDown door fade, lamps, YSort on the props
 - [ ] **Noise system** — the monster cannot hear, so tasks are not yet
       dangerous. [[Noise]] has the design; [[Monster AI]] needs an investigate
       state.
@@ -840,8 +913,6 @@ Also built this stretch, compiled, **not yet confirmed in play**:
 - [ ] Sink ducky: assign a **clang** clip, and make it a noise event once
       [[Noise]] exists. Course difficulty is being tuned by hand.
 - [ ] More minigames — lightbulb, fireplace, sweeping ([[Tasks]])
-- [ ] Verify the monster stays hidden behind overhead art while the local
-      player is inside a faded region ([[House Layout]])
 - [ ] Decide the real catch penalty once mechanics are fleshed out
 - [ ] Free a task when its occupant **disconnects** mid-minigame — hook
       `ServerReleaseIfOccupiedBy` to `OnClientDisconnectCallback` ([[Tasks]])

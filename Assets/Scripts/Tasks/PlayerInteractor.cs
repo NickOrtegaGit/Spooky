@@ -36,18 +36,23 @@ public class PlayerInteractor : NetworkBehaviour
 
         bool busy = MinigameRunner.Instance != null && MinigameRunner.Instance.IsBusy;
 
-        if ((state != null && state.IsCaught) || busy)
+        // Hanging, the one thing to use is the way down (placeholder
+        // self-free); otherwise a captured or dead player uses nothing.
+        bool hanging = state != null && state.CurrentLife == PlayerState.Life.Hanging;
+        if ((state != null && state.IsCaught && !hanging) || busy)
         {
             SetCurrent(null);
             if (prompt != null) prompt.SetInRange(false);
             return;
         }
 
-        SetCurrent(FindNearest());
+        // Hiding, the only thing to use is the way out.
+        bool hiding = state != null && state.IsHiding;
+        SetCurrent(hiding ? OwnHidingSpot() : hanging ? OwnHangSpot() : FindNearest());
 
         if (prompt != null) prompt.SetInRange(current != null);
 
-        TryBurstDoor();
+        if (!hiding && !hanging) TryBurstDoor();
 
         if (current != null && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
         {
@@ -87,6 +92,20 @@ public class PlayerInteractor : NetworkBehaviour
         door.ServerTryBurstOpen(rpcParams.Receive.SenderClientId);
     }
 
+    /// <summary>The spot this player is in, once it can be left; null mid-animation.</summary>
+    private Interactable OwnHidingSpot()
+    {
+        HidingSpot spot = HidingSpot.OccupiedBy(OwnerClientId);
+        return spot != null && spot.IsAvailableTo(OwnerClientId) ? spot : null;
+    }
+
+    /// <summary>The spot this player hangs from, if they may free themselves.</summary>
+    private Interactable OwnHangSpot()
+    {
+        HangSpot spot = HangSpot.OccupiedBy(OwnerClientId);
+        return spot != null && spot.IsAvailableTo(OwnerClientId) ? spot : null;
+    }
+
     private Interactable FindNearest()
     {
         // Sweep wide enough to find objects that extend their own reach; each
@@ -100,7 +119,7 @@ public class PlayerInteractor : NetworkBehaviour
         foreach (var hit in hits)
         {
             var interactable = hit.GetComponent<Interactable>();
-            if (interactable == null) continue;
+            if (interactable == null || !interactable.IsAvailableTo(OwnerClientId)) continue;
 
             float distance = DistanceTo(interactable);
 
@@ -153,8 +172,14 @@ public class PlayerInteractor : NetworkBehaviour
         // Server re-checks range: never trust the client's claim that it is
         // close. The object's own allowance is included, or a door that grants
         // itself extra reach would prompt on the client and be refused here.
+        // Getting out of a hiding spot, or down from the tree, skips the
+        // range check: the player is where the spot put them.
+        ulong sender = rpcParams.Receive.SenderClientId;
+        bool leavingSpot = interactable is HidingSpot spot && spot.OccupantClientId == sender
+                        || interactable is HangSpot hang && hang.OccupantClientId == sender;
+
         float distance = DistanceTo(interactable);
-        if (distance > (interactRange + interactable.ExtraInteractRange) * 1.5f) return;
+        if (!leavingSpot && distance > (interactRange + interactable.ExtraInteractRange) * 1.5f) return;
 
         interactable.Interact(rpcParams.Receive.SenderClientId);
     }

@@ -45,6 +45,12 @@ public class Interactable : NetworkBehaviour
         spriteRenderer.SetPropertyBlock(block);
     }
 
+    /// <summary>
+    /// Whether this client may use it right now — false hides the prompt and
+    /// highlight. The server still decides; this only keeps the prompt honest.
+    /// </summary>
+    public virtual bool IsAvailableTo(ulong clientId) => true;
+
     /// <summary>Called on the server when a player interacts. Override for real behavior.</summary>
     public virtual void Interact(ulong clientId)
     {

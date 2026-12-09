@@ -107,6 +107,9 @@ public class Door : Interactable
 
     private readonly NetworkVariable<bool> isOpen = new NetworkVariable<bool>(false);
 
+    private readonly NetworkVariable<Vector2> marker = new NetworkVariable<Vector2>();
+    private readonly NetworkVariable<bool> hasMarker = new NetworkVariable<bool>(false);
+
     // Whether the last open was a sprint burst rather than a press. Replicated
     // alongside isOpen so every client can pick the burst sound — otherwise a
     // burst and an ordinary open look identical off the host.
@@ -123,7 +126,39 @@ public class Door : Interactable
     private int baseSortingOrder;
     private float nextToggleTime;
 
+    /// <summary>
+    /// Every spawned door. The monster's pathfinder walks this to route
+    /// through doorways squarely instead of clipping the frame.
+    /// </summary>
+    public static readonly System.Collections.Generic.List<Door> All =
+        new System.Collections.Generic.List<Door>();
+
     public bool IsOpen => isOpen.Value;
+
+    /// <summary>The doorway's footprint — the closed door's collider.</summary>
+    public Bounds DoorwayBounds => blocker != null ? blocker.bounds : new Bounds(transform.position, Vector3.zero);
+
+    /// <summary>
+    /// The center of the Markers tile this door was spawned from — the middle
+    /// of the doorway, as painted. The monster walks through on this line,
+    /// and every client cuts the monster off at it. Null for a door placed by
+    /// hand. Replicated: the marker is only known on the host, which spawns
+    /// the doors.
+    /// </summary>
+    public Vector2? Marker => hasMarker.Value ? marker.Value : (Vector2?)null;
+
+    /// <summary>Server only, called by DoorSpawner right after spawning.</summary>
+    public void SetMarker(Vector2 markerCenter)
+    {
+        marker.Value = markerCenter;
+        hasMarker.Value = true;
+    }
+
+    /// <summary>The leaf's sprite. OverheadFader fades it like overhead tiles.</summary>
+    public SpriteRenderer LeafRenderer => leafRenderer;
+
+    /// <summary>True when you walk through along Y (an UpDown door), false along X.</summary>
+    public bool PassesAlongY => orientation == Orientation.UpDown;
 
     /// <summary>Fraction of sprint speed needed to burst this door open.</summary>
     public float BurstSpeedFraction => burstSpeedFraction;
@@ -169,10 +204,13 @@ public class Door : Interactable
         isOpen.OnValueChanged += OnOpenChanged;
         swingPositive.OnValueChanged += OnSwingChanged;
         ApplyState(instant: true);
+
+        All.Add(this);
     }
 
     public override void OnNetworkDespawn()
     {
+        All.Remove(this);
         isOpen.OnValueChanged -= OnOpenChanged;
         swingPositive.OnValueChanged -= OnSwingChanged;
     }
@@ -190,12 +228,28 @@ public class Door : Interactable
 
         // TODO: this should be markedly louder than a normal open once the
         // noise system exists. See Docs/Noise.md.
-        Toggle(clientId, burst: true);
+        Toggle(OpenerPosition(clientId), burst: true);
     }
 
-    public override void Interact(ulong clientId) => Toggle(clientId, burst: false);
+    /// <summary>
+    /// Server only. Opens the door for something that is not a player — the
+    /// monster — swinging away from where it stands, as for a player. A burst
+    /// falls back to an ordinary open if this door cannot be burst. False if
+    /// nothing happened: already open, or still cooling down from the last
+    /// toggle.
+    /// </summary>
+    public bool ServerOpenFrom(Vector2 openerPosition, bool burst)
+    {
+        if (!IsServer || isOpen.Value) return false;
+        if (Time.time < nextToggleTime) return false;
 
-    private void Toggle(ulong clientId, bool burst)
+        Toggle(openerPosition, burst && canBurstOpen);
+        return true;
+    }
+
+    public override void Interact(ulong clientId) => Toggle(OpenerPosition(clientId), burst: false);
+
+    private void Toggle(Vector2 opener, bool burst)
     {
         if (!IsServer) return;
         if (Time.time < nextToggleTime) return;
@@ -214,19 +268,19 @@ public class Door : Interactable
         // Opening: the leaf swings away from whoever opened it. An UpDown door
         // opened from below swings up; a LeftRight door opened from the left
         // swings right.
-        bool swingsPositive = OpenerIsOnNegativeSide(clientId);
+        bool swingsPositive = AxisCoord(opener) < DoorCenterOnAxis();
 
         if (logSwing)
         {
             float doorCenter = DoorCenterOnAxis();
-            float playerCoord = PlayerCoordOf(clientId);
+            float playerCoord = AxisCoord(opener);
             string negative = orientation == Orientation.UpDown ? "BELOW" : "LEFT OF";
             string positive = orientation == Orientation.UpDown ? "ABOVE" : "RIGHT OF";
             string swing = orientation == Orientation.UpDown
                 ? (swingsPositive ? "UP" : "DOWN")
                 : (swingsPositive ? "RIGHT" : "LEFT");
 
-            Debug.Log($"[Door] {name} ({orientation}): player {playerCoord:0.00} vs door center " +
+            Debug.Log($"[Door] {name} ({orientation}): opener {playerCoord:0.00} vs door center " +
                       $"{doorCenter:0.00} -> opener is {(swingsPositive ? negative : positive)} " +
                       $"the door, swinging {swing}. SwingPositive = {swingsPositive}", this);
         }
@@ -250,9 +304,23 @@ public class Door : Interactable
 
         Bounds doorway = blocker.bounds;
         Collider2D[] overlaps = Physics2D.OverlapBoxAll(doorway.center, doorway.size, 0f, playerLayers);
+        var pushedMonsters = new System.Collections.Generic.HashSet<MonsterAI>();
 
         foreach (Collider2D overlap in overlaps)
         {
+            // The monster walks through doors now, so a player can shut one on
+            // it. It is server-simulated: moving it here is enough. Once each —
+            // it has two colliders, and both overlap.
+            var monster = overlap.GetComponentInParent<MonsterAI>();
+            if (monster != null)
+            {
+                if (pushedMonsters.Add(monster))
+                {
+                    monster.ServerPushClearOf(doorway, orientation == Orientation.UpDown, pushClearance);
+                }
+                continue;
+            }
+
             var playerObject = overlap.GetComponent<NetworkObject>();
             if (playerObject == null || !playerObject.IsPlayerObject) continue;
 
@@ -302,22 +370,19 @@ public class Door : Interactable
     }
 
     /// <summary>
-    /// Server-side. True when the opener stands on the negative side of the
-    /// door's axis — below an UpDown door, left of a LeftRight one — which is
-    /// the side that pushes the leaf positive. Defaults to false if the player
-    /// cannot be resolved.
+    /// Server-side. Where the opening player stands. If they cannot be
+    /// resolved, the doorway's own center — which reads as the positive side,
+    /// so the leaf swings the default (negative) way.
     /// </summary>
-    private bool OpenerIsOnNegativeSide(ulong clientId)
+    private Vector2 OpenerPosition(ulong clientId)
     {
         var nm = NetworkManager.Singleton;
-        if (nm == null) return false;
+        if (nm != null && nm.ConnectedClients.TryGetValue(clientId, out var client) && client.PlayerObject != null)
+        {
+            return client.PlayerObject.transform.position;
+        }
 
-        if (!nm.ConnectedClients.TryGetValue(clientId, out var client)) return false;
-
-        var playerObject = client.PlayerObject;
-        if (playerObject == null) return false;
-
-        return PlayerCoordOf(clientId) < DoorCenterOnAxis();
+        return blocker != null ? (Vector2)blocker.bounds.center : (Vector2)transform.position;
     }
 
     /// <summary>
@@ -331,16 +396,8 @@ public class Door : Interactable
         return orientation == Orientation.UpDown ? center.y : center.x;
     }
 
-    /// <summary>Server-side. The opening player's coordinate along the swing axis.</summary>
-    private float PlayerCoordOf(ulong clientId)
-    {
-        var nm = NetworkManager.Singleton;
-        if (nm == null || !nm.ConnectedClients.TryGetValue(clientId, out var client)) return float.NaN;
-        if (client.PlayerObject == null) return float.NaN;
-
-        Vector3 position = client.PlayerObject.transform.position;
-        return orientation == Orientation.UpDown ? position.y : position.x;
-    }
+    /// <summary>A position's coordinate along the swing axis.</summary>
+    private float AxisCoord(Vector2 position) => orientation == Orientation.UpDown ? position.y : position.x;
 
     /// <summary>
     /// Reports what the Animator actually settles into, which is not always the

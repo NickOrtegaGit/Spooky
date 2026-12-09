@@ -76,24 +76,82 @@ hiss is raised along with the sound.
 Sources: own recordings, jsfxr / ChipTone for blips, Kenney (CC0), Sonniss
 GDC bundles, Freesound (check each license).
 
-Recording: **iPhone Voice Memos**, Audio Quality **Lossless**, enhancement
-off, Airplane Mode. 10–30 cm from the source, in a soft small room (a closet
-of clothes). Several takes; a second of silence at each end.
+### Voice memo → game: step by step
 
-Voice Memos `.m4a` needs converting for Audacity (or its FFmpeg library):
+The whole pipeline, in order. Steps 5–9 in this order: noise reduction
+before normalize.
 
-```
-for f in *.m4a; do afconvert -f WAVE -d LEI16 "$f" "${f%.m4a}.wav"; done
-```
+**Record (iPhone)**
 
-In Audacity:
+1. Settings → Apps → Voice Memos: **Audio Quality: Lossless**. In the
+   recording's options, **Enhance Recording off**. Airplane Mode on.
+2. 10–30 cm from the source, in a soft small room (a closet of clothes).
+   Several takes in one memo; leave **a second of silence at the start**
+   — that is the noise profile in step 5.
 
-1. **Noise Reduction** — select a quiet stretch, *Get Noise Profile*, then
-   select all and apply at 6–12 dB. Higher goes watery. It cannot fix echo.
-2. High-pass ~80–100 Hz for rumble, if needed.
-3. **Label each take** (select, Cmd+B), trimmed tight at the front — silence
-   before a hit makes it feel late. Fade out the tail; Normalize to −1 dB.
-4. **Export Multiple** by labels, WAV → `Assets/Audio/SFX/`.
+**Get it to the Mac**
+
+3. AirDrop the memo to the Mac, or open **Voice Memos on the Mac** (it
+   syncs through iCloud) and drag the recording into a folder.
+
+**Convert** — Audacity will not open Voice Memos' `.m4a` without FFmpeg.
+`afconvert` ships with macOS and makes 16-bit WAV:
+
+4. **One file:** in Terminal, type the start, then drag the memo in for
+   each path (the second ending `.wav`):
+
+   ```
+   afconvert -f WAVE -d LEI16 "/path/memo.m4a" "/path/memo.wav"
+   ```
+
+   **A whole folder of memos:** `cd ` then drag the **folder** in (not a
+   file — `cd` into a file fails with "Not a directory"), Enter, then:
+
+   ```
+   for f in *.m4a; do afconvert -f WAVE -d LEI16 "$f" "${f%.m4a}.wav"; done
+   ```
+
+   "Couldn't open input file ('wht?')" means no such file — usually the
+   loop run outside the memos' folder.
+
+**Clean up (Audacity)** — drag the `.wav` in.
+
+5. **Noise Reduction:** select a stretch of pure room hiss (no sound) →
+   Effect → Noise Removal and Repair → Noise Reduction → **Get Noise
+   Profile**. Then Cmd+A, open it again, **6–12 dB**, Apply. Higher sounds
+   watery. It cannot fix echo — record somewhere softer instead.
+6. **Rumble (if needed):** Effect → EQ and Filters → High-Pass Filter,
+   80–100 Hz.
+7. **Label each take you want:** drag-select it, **Cmd+B**, type its name
+   (that becomes the file name, e.g. `scream_1`). Trim **tight at the
+   front** — silence before a hit makes it feel late.
+8. **Fade the tail** of each: select its last bit → Effect → Fading →
+   Fade Out.
+9. **Normalize:** Cmd+A → Effect → Volume and Compression → Normalize,
+   peak **−1 dB**.
+
+**Export**
+
+10. File → Export Audio → **Multiple Files**, split by **Labels**.
+    Format **WAV, Signed 16-bit PCM**, Mono. Never 8-bit (see above).
+11. Save straight into the project: **`Assets/SFX/<category>/`** — e.g.
+    `Assets/SFX/doors/`, a new `Assets/SFX/jumpscares/`.
+
+**In Unity**
+
+12. Select the imported clip(s), Inspector:
+    - **Force To Mono** on
+    - **Load Type:** Decompress On Load (short sounds); long loops
+      Streaming
+    - **Compression:** ADPCM (long loops Vorbis)
+    - **Override Sample Rate** 22050 (11025 for very PS1) — the retro
+      look lives here, not in the file
+    - Apply.
+13. On the AudioSource that plays it: **Output** → a mixer group (SFX for
+    sounds in the world, UI for menus). World sounds: Spatial Blend 1,
+    Linear Rolloff, Min 10, Max ~25. Screen sounds (a jumpscare, a
+    minigame): Spatial Blend 0.
+14. Borrowed instead of recorded? Add it to `CREDITS.md`.
 
 ## Persistent objects and their sources
 

@@ -78,9 +78,109 @@ Each task needs:
 - Server-authoritative validation — the host decides a task is complete, not
   the client claiming it
 
+## Two kinds of task (concept, 2026-12-08)
+
+**Not built — concept only.** Tasks split into two types:
+
+| | **Minigame** | **Fetch quest** |
+|---|---|---|
+| The work | at the task object, in the panel | out in the house, finding things |
+| E on the task object | opens the minigame panel | hands in a carried item |
+| Risk | committed, stuck in one spot while the panel is up | wandering the house, often far from a hiding spot |
+| Built so far | dish stack, sink ducky | — |
+
+**Why:** fetch quests make **exploring** worth doing — every room might hold
+something you need — and they pad out the round's length without another
+panel. The two types also play differently against the monster: a minigame
+holds you still while it comes to you; a fetch quest sends you out to meet
+it.
+
+### Fetch quests
+
+Items for a task are **scattered around the map**. Players find them, carry
+them to the task object, and hand them in. Enough handed in and the task is
+complete — counted in `TaskTracker` like any other task, so the win
+condition does not change.
+
+Ideas so far:
+
+- **Laundry.** Clothing items lie around the house; bring a set number of
+  them to the washer.
+- **Library books.** Books scattered across the map go back to **specific
+  bookcases** in the library — the right book on the right shelf, which adds
+  a small matching puzzle on top of the search.
+
+How it fits what is built:
+
+- The items are ordinary **carryables** ([[Items]]): picked up with E, held
+  in the one slot, dropped on Q, **dropped where you are caught**.
+- Handing in is a normal **interaction** on the task object — highlight,
+  E prompt, server range check — so it reuses the task schema below. Only
+  what E does differs.
+- **The server counts the hand-ins** and decides when the task is done, the
+  same authority rule as minigames. Nothing a client claims is trusted.
+- **Discovery stays unwaypointed**: the task list says *"Do the laundry"*,
+  not where the clothes are.
+- Item spots are **fixed by hand in v1**; random placement belongs with the
+  v3 randomization.
+
+### Built 2026-12-09: the laundry (not yet confirmed in play)
+
+`Assets/Scripts/Tasks/Laundry/`. Bring **Required Count** (Inspector) pieces
+of clothing to the washer; ~30 are placed around the house, so most are
+spares.
+
+- **`ClothingItem : CarryableItem`** — a marker so the washer can tell
+  laundry from a flashlight. Ground and held sprites per piece.
+- **`LaundryWasher : TaskObject`** — E while holding clothing loads it: the
+  piece despawns, the door opens and shuts, the host counts. The last piece
+  closes the door and runs the wash for **Wash Seconds**; then the task is
+  complete. Phases **Idle → Loading → Closing → Washing → Done**, host-timed
+  and replicated. Another load while the door is open keeps it open.
+- The prompt shows **only to a player holding clothing**, and not while the
+  door is closing or washing.
+- Progress is **console only** ("Laundry: 3/5 loaded.") until there is a task
+  list UI.
+- Animator bools, each optional: **Open**, **Washing**, **Done** (Done points
+  at whichever end state Nick picks).
+- `TaskObject.ServerComplete()` lets a task finish on the host, not only
+  from a minigame; `PlayerItemSlot.ServerTakeHeld()` takes an item without
+  dropping it.
+
+### Decided (2026-12-08)
+
+- **One item at a time still applies.** Every quest item is its own trip,
+  and carrying one means putting down whatever you held.
+- **A basket item (planned):** a carryable that scoops up several clothing
+  items at once to speed the laundry up — but it has to be **found first**,
+  so it is a reward for exploring, not a given.
+- **Shared progress for now:** anyone can hand in toward any task. Later,
+  once every task exists, tasks may be **assigned to specific players**
+  (Among Us style).
+- **No noise** from carrying, picking up or handing in — for now.
+- **Hiding drops whatever you hold** — quest item or flashlight — where you
+  stood as you got in (built 2026-12-08, see [[Items]]).
+
+### Still open
+
+- **Spares:** exactly enough items, or a few extra? (Leaning spares; not
+  important yet.)
+- **Books:** probably **color-coded** to their bookcase; details later. Is a
+  wrong shelf rejected, or just not counted?
+- **Laundry:** washer or dryer? Does it end with a short minigame (loading,
+  starting the machine), or is the last hand-in the completion?
+
+### Build notes (when it is time)
+
+A sketch, not a decision: a `FetchItem : CarryableItem` tagged with which
+quest it belongs to (and which shelf, for books), and a fetch-quest
+`TaskObject` whose `Interact` checks the interacting player's held item on
+the server, consumes it (despawn), and counts it in a replicated
+`NetworkVariable`. Complete at the required count.
+
 ## Task schema
 
-Every task (except hypothetical fetch quests) starts the same way:
+Every task starts the same way:
 
 1. Player enters interact range
 2. The object highlights (`Spooky/SpriteFlash`)
@@ -89,7 +189,7 @@ Every task (except hypothetical fetch quests) starts the same way:
 
 So a task is: **a GameObject with a sprite, a collider, a NetworkObject, and
 a `TaskObject` subclass.** What differs between tasks is only what happens
-after E — the minigame itself.
+after E — the minigame itself, or for a fetch quest, handing in an item.
 
 ### The minigame is local
 
@@ -110,8 +210,9 @@ See [[Gameplay Loop]] for the full round.
 
 - **Interaction:** proximity + keypress. Popup above the player's head,
   object highlights white.
-- **Duration:** each task is a **minigame**, not a hold-to-complete bar.
-  Long enough that the monster arriving matters.
+- **Duration:** each task is a **minigame** or a **fetch quest** (see Two
+  kinds of task), never a hold-to-complete bar. Long enough that the monster
+  arriving matters.
 - **Discovery:** tasks are described, never waypointed. "Cook something"
   means find the kitchen yourself.
 - **Win condition:** all tasks complete -> the entrance unlocks -> escape

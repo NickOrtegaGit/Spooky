@@ -12,6 +12,8 @@ public class PlayerAnimator : NetworkBehaviour, IFootstepSource
     private static readonly int MoveYHash = Animator.StringToHash("MoveY");
     private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
     private static readonly int IsSprintingHash = Animator.StringToHash("IsSprinting");
+    private static readonly int HidingHash = Animator.StringToHash("Hiding");
+    private static readonly int HideLowHash = Animator.StringToHash("HideLow");
 
     [SerializeField] private float movingThreshold = 0.05f;
 
@@ -30,6 +32,13 @@ public class PlayerAnimator : NetworkBehaviour, IFootstepSource
     // The owner's own view of whether it is sprinting, ahead of the server's.
     private bool ownerSprinting;
 
+    // Set by HidingSpot on every client: true from getting in until the
+    // player reappears.
+    private bool hiding;
+    private bool hideLow;
+    private int hasHiding = -1; // -1: not checked yet (needs an initialized Animator)
+    private bool hasHideLow;
+
     /// <summary>Replicated facing direction, for anything that needs to know
     /// which way the player is pointing (item drops, future item use).</summary>
     public Vector2 Facing => facing.Value;
@@ -38,6 +47,20 @@ public class PlayerAnimator : NetworkBehaviour, IFootstepSource
     {
         animator = GetComponent<Animator>();
         rb = GetComponent<Rigidbody2D>();
+    }
+
+    /// <summary>
+    /// Local, every client. True plays the get-in clip; false again (as the
+    /// player reappears) plays the get-out clip. Low picks the crouching
+    /// clips; it is left as it was when only hiding changes, so the get-out
+    /// clip matches the get-in one.
+    /// </summary>
+    public void SetHiding(bool value) => hiding = value;
+
+    public void SetHiding(bool value, bool low)
+    {
+        hiding = value;
+        hideLow = low;
     }
 
     private void Update()
@@ -51,6 +74,21 @@ public class PlayerAnimator : NetworkBehaviour, IFootstepSource
         // server's value to come back. Movement hides that round trip behind
         // acceleration; an animation switch does not, so the delay shows.
         animator.SetBool(IsSprintingHash, IsOwner ? ownerSprinting : isSprinting.Value);
+        // Optional, so a controller without the hiding clips still works —
+        // the player just vanishes and reappears. Checked once the Animator
+        // is initialized; its parameter list reads empty before that.
+        if (hasHiding < 0 && animator.isInitialized)
+        {
+            hasHiding = 0;
+            foreach (AnimatorControllerParameter parameter in animator.parameters)
+            {
+                if (parameter.nameHash == HidingHash) hasHiding = 1;
+                if (parameter.nameHash == HideLowHash) hasHideLow = true;
+            }
+        }
+        // HideLow first, so the transition Hiding starts this frame sees it.
+        if (hasHideLow) animator.SetBool(HideLowHash, hideLow);
+        if (hasHiding == 1) animator.SetBool(HidingHash, hiding);
     }
 
     /// <summary>Whether this player is walking or running, as every client sees it.</summary>

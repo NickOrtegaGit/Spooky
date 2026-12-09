@@ -64,8 +64,10 @@ public class PlayerMovement : NetworkBehaviour
         if (!IsOwner) return;
         if (state != null && state.IsCaught) return;
 
-        // Committed while doing a task — that is the vulnerability.
-        if (MinigameRunner.Instance != null && MinigameRunner.Instance.IsBusy)
+        // Committed while doing a task — that is the vulnerability. Hiding
+        // locks movement the same way.
+        bool hiding = state != null && state.IsHiding;
+        if (hiding || MinigameRunner.Instance != null && MinigameRunner.Instance.IsBusy)
         {
             if (inputDirection != Vector2.zero || sprintHeld)
             {
@@ -94,6 +96,17 @@ public class PlayerMovement : NetworkBehaviour
 
         Vector2 newInput = new Vector2(x, y).normalized;
         bool newSprint = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+
+        // Standing still, and already stopped last frame: the server's facing
+        // is the truth — a hiding spot turns the player on the way out.
+        // Without this, the stale intent from walking in is sent straight back
+        // and undoes the turn. Not on the frame keys are released, so that
+        // last direction still reaches the server.
+        if (newInput == Vector2.zero && inputDirection == Vector2.zero &&
+            playerAnimator != null && playerAnimator.Facing != Vector2.zero)
+        {
+            facingIntent = playerAnimator.Facing;
+        }
 
         UpdateFacingIntent(x, y);
 
@@ -189,10 +202,15 @@ public class PlayerMovement : NetworkBehaviour
     {
         if (!IsServer) return;
 
-        // Enforced server-side too: a client that ignores its own caught flag
-        // still does not get to move.
-        if (state != null && state.IsCaught)
+        // Enforced server-side too: a client that ignores its own caught (or
+        // hiding) flag still does not get to move.
+        if (state != null && (state.IsCaught || state.IsHiding))
         {
+            // Hiding is resting: stamina keeps recovering, so the bar
+            // fills and fades as usual.
+            if (state.IsHiding && stamina != null) stamina.ServerTick(false, Time.fixedDeltaTime);
+            if (playerAnimator != null) playerAnimator.ServerSetSprinting(false);
+
             inputDirection = Vector2.zero;
             rb.linearVelocity = Vector2.zero;
             return;

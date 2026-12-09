@@ -191,6 +191,7 @@ GameObject:
   - component: {fileID: 6478626039415821182}
   - component: {fileID: 67998412052342974}
   - component: {fileID: 8919124032278064317}
+  - component: {fileID: 7084430370760660706}
   m_Layer: 0
   m_Name: InteractPrompt
   m_TagString: Untagged
@@ -309,6 +310,19 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!210 &7084430370760660706
+SortingGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3685072390071877104}
+  m_Enabled: 1
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 1000
+  m_SortAtRoot: 1
+  m_Sort3DAs2D: 0
 --- !u!1 &4566495532966817628
 GameObject:
   m_ObjectHideFlags: 0
@@ -532,6 +546,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6801194742754149692}
   - component: {fileID: 3412096298600811856}
+  - component: {fileID: 6199227397343701887}
   m_Layer: 0
   m_Name: stamina_bar
   m_TagString: Untagged
@@ -579,6 +594,19 @@ MonoBehaviour:
   fadeInSeconds: 0.15
   fadeOutSeconds: 0.6
   holdAfterFullSeconds: 0.5
+--- !u!210 &6199227397343701887
+SortingGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6938968471062823364}
+  m_Enabled: 1
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 1000
+  m_SortAtRoot: 1
+  m_Sort3DAs2D: 0
 --- !u!1 &7082646557652750512
 GameObject:
   m_ObjectHideFlags: 0
@@ -701,6 +729,8 @@ GameObject:
   - component: {fileID: -503449539716622869}
   - component: {fileID: -6185876032033657664}
   - component: {fileID: 8124920880385565479}
+  - component: {fileID: 6786266300920414860}
+  - component: {fileID: 7507315066207223794}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -900,7 +930,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   ShowTopMostFoldoutHeaderGroup: 1
-  moveSpeed: 3.5
+  moveSpeed: 3
   sprintSpeed: 8
   sprintTurnAcceleration: 18
   sprintAcceleration: 30
@@ -1241,3 +1271,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DarkVision
   ShowTopMostFoldoutHeaderGroup: 1
   visionLight: {fileID: 843864308255183867}
+--- !u!114 &6786266300920414860
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8133863472387211428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e74804a22c254791924318a1917d17f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::YSort
+  order: 100
+--- !u!210 &7507315066207223794
+SortingGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8133863472387211428}
+  m_Enabled: 1
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 100
+  m_SortAtRoot: 0
+  m_Sort3DAs2D: 0

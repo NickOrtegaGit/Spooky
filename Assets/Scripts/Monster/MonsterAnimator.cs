@@ -6,7 +6,9 @@ using UnityEngine;
 /// client sees it walk on patrol and run when it locks on.
 ///
 /// Uses the player's parameter names (MoveX, MoveY, IsMoving, IsSprinting),
-/// plus IsAlerted for the moment between spotting a player and chasing.
+/// plus IsAlerted for the moment between spotting a player and chasing, and
+/// IsCapturing while it stands channeling a caught player to the tree
+/// (optional: a controller without it just stands idle).
 /// The monster's controller is a copy of the player's with an Alert state
 /// added; the override controller swaps the monster's clips into the rest.
 /// </summary>
@@ -18,6 +20,7 @@ public class MonsterAnimator : NetworkBehaviour, IFootstepSource
     private static readonly int IsMovingHash = Animator.StringToHash("IsMoving");
     private static readonly int IsSprintingHash = Animator.StringToHash("IsSprinting");
     private static readonly int IsAlertedHash = Animator.StringToHash("IsAlerted");
+    private static readonly int IsCapturingHash = Animator.StringToHash("IsCapturing");
 
     [SerializeField] private float movingThreshold = 0.05f;
 
@@ -45,6 +48,7 @@ public class MonsterAnimator : NetworkBehaviour, IFootstepSource
     private Animator animator;
     private Rigidbody2D rb;
     private MonsterAI ai;
+    private int hasCapturing = -1;   // -1 until the Animator can be asked
 
     private void Awake()
     {
@@ -64,6 +68,17 @@ public class MonsterAnimator : NetworkBehaviour, IFootstepSource
         MonsterAI.State state = ai != null ? ai.CurrentState : MonsterAI.State.Patrol;
         animator.SetBool(IsSprintingHash, IsSprinting);
         animator.SetBool(IsAlertedHash, state == MonsterAI.State.Alert);
+
+        // Its parameter list reads empty until the Animator is initialized.
+        if (hasCapturing < 0 && animator.isInitialized)
+        {
+            hasCapturing = 0;
+            foreach (AnimatorControllerParameter parameter in animator.parameters)
+            {
+                if (parameter.nameHash == IsCapturingHash) hasCapturing = 1;
+            }
+        }
+        if (hasCapturing == 1) animator.SetBool(IsCapturingHash, state == MonsterAI.State.Capturing);
     }
 
     private void FixedUpdate()
