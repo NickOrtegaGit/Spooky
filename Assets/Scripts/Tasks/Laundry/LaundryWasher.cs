@@ -4,8 +4,9 @@ using UnityEngine;
 /// <summary>
 /// The laundry fetch quest: bring Required Count pieces of clothing
 /// (ClothingItem) from around the house and load them, one per trip. The
-/// last one starts the wash; when it ends, the task is complete. See
-/// Docs/Tasks.md.
+/// last one starts the wash; when it ends, the task is complete. A held
+/// LaundryBasket loads as many as it still needs in one go; the rest stay in
+/// the basket. See Docs/Tasks.md.
 ///
 ///   E holding clothing   the piece is gone, the door opens and shuts  Loading
 ///   then                 the door closing                             Closing
@@ -14,7 +15,8 @@ using UnityEngine;
 ///
 /// Anyone can load it; the host counts. Another load while the door is
 /// still open just keeps it open. The prompt only shows to a player
-/// holding clothing, and not while the door is closing.
+/// holding clothing or a basket with some in, and not while the door is
+/// closing.
 ///
 /// Animator bools, each optional: **Open** (Loading), **Washing**, **Done**.
 /// Wire closed → opening (Open) → opened (exit time) → closing (!Open) →
@@ -87,7 +89,10 @@ public class LaundryWasher : TaskObject
     {
         if (IsComplete) return false;
         if (phase.Value != Phase.Idle && phase.Value != Phase.Loading) return false;
-        return HoldsClothing(clientId);
+
+        if (PlayerItemSlot.HeldBy<ClothingItem>(clientId) != null) return true;
+        LaundryBasket basket = PlayerItemSlot.HeldBy<LaundryBasket>(clientId);
+        return basket != null && basket.Count > 0;
     }
 
     public override void Interact(ulong clientId)
@@ -98,14 +103,28 @@ public class LaundryWasher : TaskObject
 
         PlayerState player = PlayerState.ForClient(clientId);
         PlayerItemSlot slot = player != null ? player.GetComponent<PlayerItemSlot>() : null;
-        if (slot == null || !(slot.Held is ClothingItem)) return;
+        if (slot == null) return;
 
-        // Into the drum: out of their hands and out of the game.
-        CarryableItem piece = slot.ServerTakeHeld();
-        piece.ServerDrop(transform.position);
-        piece.NetworkObject.Despawn(true);
+        if (slot.Held is LaundryBasket basket)
+        {
+            // Only what the drum still needs; the rest stay in the basket.
+            int taken = basket.ServerTake(requiredCount - loaded.Value);
+            if (taken == 0) return;
+            loaded.Value += taken;
+        }
+        else if (slot.Held is ClothingItem)
+        {
+            // Into the drum: out of their hands and out of the game.
+            CarryableItem piece = slot.ServerTakeHeld();
+            piece.ServerDrop(transform.position);
+            piece.NetworkObject.Despawn(true);
+            loaded.Value++;
+        }
+        else
+        {
+            return;
+        }
 
-        loaded.Value++;
         SetPhase(Phase.Loading, openSeconds);
     }
 
@@ -169,18 +188,5 @@ public class LaundryWasher : TaskObject
         if (hasOpen) animator.SetBool(OpenHash, phase.Value == Phase.Loading);
         if (hasWashing) animator.SetBool(WashingHash, phase.Value == Phase.Washing);
         if (hasDone) animator.SetBool(DoneHash, phase.Value == Phase.Done);
-    }
-
-    /// <summary>
-    /// Held items ride on their holder, so a piece of clothing in this
-    /// player's hands is a child of their player object — on every client.
-    /// </summary>
-    private static bool HoldsClothing(ulong clientId)
-    {
-        PlayerState player = PlayerState.ForClient(clientId);
-        if (player == null) return false;
-
-        ClothingItem piece = player.GetComponentInChildren<ClothingItem>();
-        return piece != null && piece.HolderClientId == clientId;
     }
 }

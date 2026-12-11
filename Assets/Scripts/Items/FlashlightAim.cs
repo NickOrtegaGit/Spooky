@@ -58,6 +58,9 @@ public class FlashlightAim : NetworkBehaviour
     {
         if (!IsOwner || Mouse.current == null) return;
 
+        // A minigame has the mouse; the beam stays where it was.
+        if (MinigameRunner.Instance != null && MinigameRunner.Instance.IsBusy) return;
+
         // Relative aiming: the mouse is a dial, not a pointer. A still mouse
         // leaves the beam exactly where it was.
         Vector2 delta = Mouse.current.delta.ReadValue();

@@ -15,6 +15,9 @@ public class MinigameRunner : MonoBehaviour
 
     public bool IsBusy => active != null;
 
+    /// <summary>A minigame played with the mouse is up — CursorControl frees the pointer.</summary>
+    public bool WantsPointer => active != null && active.UsesPointer;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)

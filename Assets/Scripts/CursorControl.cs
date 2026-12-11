@@ -15,6 +15,7 @@ using UnityEngine.SceneManagement;
 public class CursorControl : MonoBehaviour
 {
     private bool sessionActive;
+    private bool freedForMinigame;
 
     private static bool InHouse => SceneManager.GetActiveScene().name == SceneNames.House;
 
@@ -48,6 +49,26 @@ public class CursorControl : MonoBehaviour
     private void Update()
     {
         if (!sessionActive || !InHouse) return;
+
+        // A minigame played with the mouse frees the pointer while it is up,
+        // and the house takes it back once the panel is gone. Its clicks are
+        // play, not a request to re-lock.
+        if (MinigameRunner.Instance != null && MinigameRunner.Instance.WantsPointer)
+        {
+            if (Cursor.lockState != CursorLockMode.None)
+            {
+                Unlock();
+                freedForMinigame = true;
+            }
+            return;
+        }
+
+        if (freedForMinigame)
+        {
+            freedForMinigame = false;
+            Lock();
+            return;
+        }
 
         // Escape frees the cursor mid-session; clicking back in re-locks it.
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)

@@ -77,6 +77,15 @@ public class CarryableItem : Interactable
         transform.position = position;
     }
 
+    /// <summary>Walk speed multiplier while held. Read on the server and the owner.</summary>
+    public virtual float WalkMultiplier => 1f;
+
+    /// <summary>Sprint speed multiplier while held.</summary>
+    public virtual float SprintMultiplier => 1f;
+
+    /// <summary>False stops the holder sprinting at all.</summary>
+    public virtual bool AllowsSprint => true;
+
     /// <summary>Override for real item behavior. Runs on the server.</summary>
     public virtual void Use(ulong clientId)
     {

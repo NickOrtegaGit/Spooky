@@ -146,12 +146,37 @@ spares.
 - `TaskObject.ServerComplete()` lets a task finish on the host, not only
   from a minigame; `PlayerItemSlot.ServerTakeHeld()` takes an item without
   dropping it.
+- **Confirmed working in play 2026-12-10** (single pieces).
+
+### Built 2026-12-10: the laundry basket (not yet confirmed in play)
+
+**`LaundryBasket : CarryableItem`**, picked up and dropped like any item.
+
+- Held, **E on clothing puts it in the basket** (the piece despawns; the
+  basket keeps a replicated count). Prompt text reads "Put in basket"
+  (`Interactable.PromptFor`, which nothing displays yet — the bubble has no
+  text).
+- **Full basket: clothing shows no prompt** and E does nothing. Drop the basket
+  to grab a single piece.
+- **E on the washer loads only what it still needs**: 2 left and 3 in the
+  basket loads 2 and keeps 1. One door cycle per load.
+- **Dropped (Q, hiding, caught), it keeps its clothes.**
+- Holding a piece and pressing E on the basket is the normal swap.
+- **Per-level table (Inspector `Loads`):** sprite, walk ×, sprint ×,
+  can sprint. Element 0 is empty; its length sets capacity (4 entries =
+  holds 3). Defaults 0.9 / 0.8 / 0.7 / 0.6, no sprint at 3. The same sprite
+  serves floor and hand.
+- Generic hooks: `CarryableItem.WalkMultiplier` / `SprintMultiplier` /
+  `AllowsSprint`, read by `PlayerMovement` on the host (velocity) and the
+  owner (sprint animation). The door burst checks the slowed sprint speed.
+  `PlayerItemSlot.HeldOnAnyClient` / `HeldBy<T>()` find the held item on
+  any client.
 
 ### Decided (2026-12-08)
 
 - **One item at a time still applies.** Every quest item is its own trip,
   and carrying one means putting down whatever you held.
-- **A basket item (planned):** a carryable that scoops up several clothing
+- **A basket item (built 2026-12-10, see above):** a carryable that scoops up several clothing
   items at once to speed the laundry up — but it has to be **found first**,
   so it is a reward for exploring, not a given.
 - **Shared progress for now:** anyone can hand in toward any task. Later,
@@ -418,6 +443,97 @@ is the change in pivot speed, against gravity, that tilts the hook — not the
 speed); the hook's **Gravity Scale** is the knob for snappier steering
 without more swing. `ascentRopeLength` is bounded by the duck: ~2.3 in a
 4-unit window before its feet go behind the frame.
+
+### The colouring page (designed and built 2026-12-10, not yet confirmed in play)
+
+**Built:** `Minigames/ColouringMinigame.cs`, first drawing a dog
+(`Assets/Art/minigames/colouring/dog_*.png`, 96x80). Everything below is
+as built; the Inspector fields are named after the knobs. Mouse minigames
+override `Minigame.UsesPointer`: `CursorControl` unlocks the cursor while
+one is up (and ignores its clicks as re-lock requests), `SoftwareCursor`
+hides so the page's own **crayon cursor** shows, and `FlashlightAim`
+ignores the mouse while any minigame is up. Quit key X, like the ducky.
+**Lit in code** (2D lights do not reach UI): every page pixel × (dim blue
+ambient + the dish stage's spot colour × falloff from a spotlight point),
+recomputed only when the page or the light changes. Inspector **Lighting**:
+ambient, colour, intensity, centre, radius, falloff, bands, follow-crayon.
+The rip shakes the page then the panel slides away (fail, as the ducky);
+the next attempt is a fresh page.
+
+A child's colouring page: colour the
+drawing **inside the lines**. Colour enough of it and the task is done; spill
+too much outside and you **rip the page up and start over** (the ducky's
+wall touch, in crayon). Room: the **nursery** (top-left TBD) is the natural
+home.
+
+**Why it works:** nobody needs the rules explained. It is a precision task
+like the ducky, with a choice the player makes every second:
+
+- **Left click: small crayon. Right click: big crayon.** Big is fast and
+  sloppy near the lines; small is safe and slow. Rushing with the big one
+  near a narrow part is how pages get ripped.
+- **Narrow parts of the outline** are where the difficulty lives.
+- **Starts blank or half coloured** (a kid got partway).
+- **One drawing for v1**, more added later — like the ducky's obstacle
+  patterns. A new drawing is only new art.
+
+#### How it works: a pixel mask, not colliders
+
+Colliders can say "the cursor is outside" but cannot measure how much is
+coloured or spilled. A pixel mask gives both exactly, and is also what puts
+colour on the page.
+
+Each drawing is **one Aseprite canvas, four layers**, exported as separate
+full-canvas PNGs (Read/Write on, Point, no compression):
+
+| Layer | What it is | Used for |
+|---|---|---|
+| **Paper** | the blank page colour, whole canvas | drawn underneath; what uncoloured pixels show |
+| **Lines** | the outline, eye and nose details | drawn on top, always crisp over the colour. **Any pixel with a Lines pixel on it is neutral** — neither inside nor spill — so Fill may run under the lines, and enclosed specks (an eye's highlight) go on Lines |
+| **Fill** | every colourable area, painted in its final colour | painted pixel = inside, and the colour the crayon reveals there; transparent = outside |
+| **Pre-coloured** (optional) | what the kid already did | the starting state |
+
+- Holding a button stamps a circle (small or big radius) into a **paint
+  texture** the size of the page. Per pixel: **inside** takes the Fill
+  colour and counts toward coverage once; **outside** takes the crayon
+  colour (the scribble over the lines shows) and counts as **spill**.
+- **Multiple colours are free:** the crayon reveals whatever the Fill layer
+  has there. Choosing crayons yourself could come later.
+- **Done:** coloured inside ÷ total inside ≥ **~92%** (Inspector). Pixels
+  under the outline do not count, so the edges stay doable.
+- **Ripped:** spill ≥ a **percentage of the drawing's inside area**
+  (Inspector), so it scales per drawing. Shake, rip, reset to the starting
+  state.
+- **Stamp along the line from last frame's position**, not just at the
+  cursor — a fast drag otherwise leaves gaps, and a fast big-crayon swipe
+  would escape its spill.
+- **Crayon look:** a slightly ragged, dithered stamp so it reads as wax, not
+  a paint bucket. Coverage counts the whole stamp, so the dither is not a
+  penalty.
+- **Spill warning:** the paper crumples more as spill rises, so a greedy
+  player sees the rip coming.
+- **No physics, so no off-screen stage.** Plain UI: a RawImage showing the
+  paint texture (Point filter) under the line art, in the usual slide-up
+  panel with `IntegerScaleRawImage`. Simpler than the dish or ducky.
+  `Texture2D.SetPixels32` + `Apply` only on frames that painted; the
+  texture is tiny.
+
+#### Page size
+
+**96x72** (4:3, landscape) planned; the dog came out **96x80**, which is ×10 at 1080p — any size works, the code reads it from the images. The other panels are 64px tall at
+`maxScreenHeight` 0.75, which is ×12 at 1080p; 72 tall at the same setting
+is **×11** (1056x792 on screen), so its pixels look nearly the same size as
+the other minigames. 64px would be too coarse for narrow parts plus two
+crayon sizes. Starting brushes: small radius 1 (3 px across), big radius 4
+(9 px). The narrowest gaps ~3–4 px: the small crayon only.
+
+#### Spooky touches (later)
+
+- The pre-coloured half is in the **wrong colours** (red sun, black family).
+- When you finish, the drawing has **one more figure** than when you started.
+- A **nightlight flicker** dims the page while you colour.
+- Other pages for an activity-book version: connect-the-dots (the picture is
+  the monster), spot the difference, a crayon maze.
 
 ### Reference minigame: the typewriter
 

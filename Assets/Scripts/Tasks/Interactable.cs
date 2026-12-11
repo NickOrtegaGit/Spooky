@@ -51,6 +51,12 @@ public class Interactable : NetworkBehaviour
     /// </summary>
     public virtual bool IsAvailableTo(ulong clientId) => true;
 
+    /// <summary>
+    /// The prompt as this player should read it — an object can say
+    /// something different depending on what they hold.
+    /// </summary>
+    public virtual string PromptFor(ulong clientId) => prompt;
+
     /// <summary>Called on the server when a player interacts. Override for real behavior.</summary>
     public virtual void Interact(ulong clientId)
     {

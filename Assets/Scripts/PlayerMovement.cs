@@ -22,6 +22,7 @@ public class PlayerMovement : NetworkBehaviour
     private PlayerState state;
     private PlayerAnimator playerAnimator;
     private PlayerStamina stamina;
+    private PlayerItemSlot itemSlot;
     private Vector2 inputDirection;
     private bool sprintHeld;
 
@@ -43,7 +44,15 @@ public class PlayerMovement : NetworkBehaviour
         state = GetComponent<PlayerState>();
         playerAnimator = GetComponent<PlayerAnimator>();
         stamina = GetComponent<PlayerStamina>();
+        itemSlot = GetComponent<PlayerItemSlot>();
     }
+
+    // A held item can weigh the player down (the laundry basket). Read on the
+    // server, which moves the player, and the owner, which animates them.
+    private CarryableItem HeldItem => itemSlot != null ? itemSlot.HeldOnAnyClient : null;
+    private float WalkSpeed => moveSpeed * (HeldItem != null ? HeldItem.WalkMultiplier : 1f);
+    private float RunSpeed => sprintSpeed * (HeldItem != null ? HeldItem.SprintMultiplier : 1f);
+    private bool SprintAllowed => HeldItem == null || HeldItem.AllowsSprint;
 
     public override void OnNetworkSpawn()
     {
@@ -133,7 +142,7 @@ public class PlayerMovement : NetworkBehaviour
         if (playerAnimator == null) return;
 
         bool hasStamina = stamina == null || !stamina.IsExhausted && stamina.Normalized > 0f;
-        bool sprinting = sprintHeld && inputDirection != Vector2.zero && hasStamina;
+        bool sprinting = sprintHeld && inputDirection != Vector2.zero && hasStamina && SprintAllowed;
 
         playerAnimator.OwnerSetSprinting(sprinting);
     }
@@ -158,9 +167,9 @@ public class PlayerMovement : NetworkBehaviour
     /// </summary>
     public bool IsAtBurstSpeed(float fraction)
     {
-        if (!sprintHeld) return false;
+        if (!sprintHeld || !SprintAllowed) return false;
 
-        float threshold = sprintSpeed * fraction;
+        float threshold = RunSpeed * fraction;
 
         // On the server the rigidbody is the truth. On a remote client it is
         // Kinematic and driven by NetworkTransform, so its velocity reads zero
@@ -216,7 +225,8 @@ public class PlayerMovement : NetworkBehaviour
             return;
         }
 
-        bool wantsToSprint = sprintHeld && inputDirection != Vector2.zero;
+        // Too loaded to sprint is walking: stamina recovers as usual.
+        bool wantsToSprint = sprintHeld && inputDirection != Vector2.zero && SprintAllowed;
         bool sprinting = wantsToSprint && (stamina == null || stamina.ServerCanSprint());
 
         if (stamina != null) stamina.ServerTick(sprinting, Time.fixedDeltaTime);
@@ -225,7 +235,7 @@ public class PlayerMovement : NetworkBehaviour
         if (!sprinting)
         {
             // Walking is direct: instant response, turns on a dime.
-            rb.linearVelocity = inputDirection * moveSpeed;
+            rb.linearVelocity = inputDirection * WalkSpeed;
             return;
         }
 
@@ -233,7 +243,8 @@ public class PlayerMovement : NetworkBehaviour
         // the target, and turning is slower than accelerating, so changing
         // heading at speed costs distance — commit to a direction and you are
         // committed to it.
-        Vector2 target = inputDirection * sprintSpeed;
+        float runSpeed = RunSpeed;
+        Vector2 target = inputDirection * runSpeed;
         Vector2 current = rb.linearVelocity;
 
         Vector2 heading = current.sqrMagnitude > 0.01f ? current.normalized : inputDirection;
@@ -251,6 +262,6 @@ public class PlayerMovement : NetworkBehaviour
             across, sprintTurnAcceleration * Time.fixedDeltaTime);
 
         rb.linearVelocity = Vector2.ClampMagnitude(
-            current + alongStep + acrossStep, sprintSpeed);
+            current + alongStep + acrossStep, runSpeed);
     }
 }

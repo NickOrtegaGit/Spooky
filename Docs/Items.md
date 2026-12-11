@@ -19,6 +19,12 @@ one object in one slot with one action.
   item at your feet, outside the spot (`PlayerItemSlot.ServerDropAtFeet`).
   Nothing comes in with you — including the flashlight.
 - Items can be dropped and **picked up by anyone**, including teammates.
+- **Drops land on open floor** (2026-12-10). Q tries one step **below** the
+  player, then **left**, then **right**, and **above** only as a last resort;
+  the first that is open floor wins (the monster's NavGrid: floor with no
+  wall). None open: the middle of the nearest open floor tile. Facing no
+  longer matters. Hiding and being caught drop at the feet, snapped the same
+  way. Fixes items lost inside walls.
 
 ## Controls (placeholder bindings)
 

@@ -15,6 +15,12 @@ public abstract class Minigame : MonoBehaviour
         OnBegin();
     }
 
+    /// <summary>
+    /// True for a minigame played with the mouse: the cursor is freed while
+    /// it is up and locked again after.
+    /// </summary>
+    public virtual bool UsesPointer => false;
+
     /// <summary>Set up UI and input here.</summary>
     protected abstract void OnBegin();
 

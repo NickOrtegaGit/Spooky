@@ -124,7 +124,9 @@ public class SoftwareCursor : MonoBehaviour
         // load event; reattach rather than draw through nothing.
         if (canvas.renderMode == RenderMode.ScreenSpaceCamera && canvas.worldCamera == null) AttachToCamera();
 
-        bool show = Cursor.lockState != CursorLockMode.Locked && Mouse.current != null;
+        // A mouse minigame draws its own pointer (the colouring page's crayon).
+        bool minigamePointer = MinigameRunner.Instance != null && MinigameRunner.Instance.WantsPointer;
+        bool show = Cursor.lockState != CursorLockMode.Locked && Mouse.current != null && !minigamePointer;
         image.enabled = show;
         if (!show) return;
 

@@ -12,15 +12,35 @@ public class PlayerItemSlot : NetworkBehaviour
 
     private CarryableItem held;
     private PlayerState state;
-    private PlayerAnimator playerAnimator;
 
     public CarryableItem Held => held;
     public bool HasItem => held != null;
 
+    /// <summary>
+    /// The held item on any client. Held is server only; elsewhere the item
+    /// is found where it rides — a child of this player.
+    /// </summary>
+    public CarryableItem HeldOnAnyClient
+    {
+        get
+        {
+            if (IsServer) return held;
+            CarryableItem item = GetComponentInChildren<CarryableItem>();
+            return item != null && item.HolderClientId == OwnerClientId ? item : null;
+        }
+    }
+
+    /// <summary>What this client holds, if it is a T. Works on any client.</summary>
+    public static T HeldBy<T>(ulong clientId) where T : CarryableItem
+    {
+        PlayerState player = PlayerState.ForClient(clientId);
+        PlayerItemSlot slot = player != null ? player.GetComponent<PlayerItemSlot>() : null;
+        return slot != null ? slot.HeldOnAnyClient as T : null;
+    }
+
     private void Awake()
     {
         state = GetComponent<PlayerState>();
-        playerAnimator = GetComponent<PlayerAnimator>();
     }
 
     private void Update()
@@ -77,26 +97,54 @@ public class PlayerItemSlot : NetworkBehaviour
     public void ServerDropAtFeet()
     {
         if (!IsServer) return;
-        DropHeld(Vector3.zero);
+        DropHeld(FloorPoint(transform.position));
     }
 
-    private void DropHeld() => DropHeld(DropOffset());
+    private void DropHeld() => DropHeld(DropPoint());
 
-    private void DropHeld(Vector3 offset)
+    private void DropHeld(Vector3 position)
     {
         if (held == null) return;
 
-        held.ServerDrop(transform.position + offset);
+        held.ServerDrop(position);
         held = null;
     }
 
-    private Vector3 DropOffset()
+    // Where a drop tries to land, in order: below the player, then left,
+    // then right, and above only as a last resort. A step away, so it does
+    // not land underfoot and immediately re-prompt.
+    private static readonly Vector2[] DropDirections =
+        { Vector2.down, Vector2.left, Vector2.right, Vector2.up };
+
+    /// <summary>
+    /// The first open floor a step away in DropDirections order; failing all
+    /// four, the open floor nearest the player. Open floor is the monster's
+    /// NavGrid: floor with no wall on it, so a drop never lands in a wall or
+    /// off the house, where no one could reach it.
+    /// </summary>
+    private Vector3 DropPoint()
     {
-        // Drop in front of the player where possible, so it does not land
-        // underfoot and immediately re-prompt.
-        Vector2 facing = playerAnimator != null ? playerAnimator.Facing : Vector2.down;
-        if (facing == Vector2.zero) facing = Vector2.down;
-        return (Vector3)(facing.normalized * dropDistance);
+        NavGrid grid = NavGrid.Instance;
+        if (grid == null) return transform.position + (Vector3)(DropDirections[0] * dropDistance);
+
+        foreach (Vector2 direction in DropDirections)
+        {
+            Vector3 point = transform.position + (Vector3)(direction * dropDistance);
+            if (grid.IsWalkable((Vector2)point)) return point;
+        }
+
+        return FloorPoint(transform.position);
+    }
+
+    /// <summary>The point if it is open floor, else the middle of the nearest open floor cell.</summary>
+    private Vector3 FloorPoint(Vector3 wanted)
+    {
+        NavGrid grid = NavGrid.Instance;
+        if (grid == null || grid.IsWalkable((Vector2)wanted)) return wanted;
+
+        return grid.TryNearestWalkableCell(wanted, out Vector3Int cell)
+            ? (Vector3)grid.CenterOfCell(cell)
+            : wanted;
     }
 
     [Rpc(SendTo.Server)]
